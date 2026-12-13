@@ -1307,7 +1307,7 @@ local Config = {
 	Prediction = 0.14,
 	Smoothness = 0.22,
 
-	SilentAimAssist = false,
+	SilentAimAssist = true,
 	AssistFOV = 260,
 	AssistStrength = 0.55,
 
@@ -1320,11 +1320,11 @@ local Config = {
 	ChaseSpeed = 240,
 	AutoSkill = false,
 	SkillDelayMs = 220,
-	AutoBuso = true,
+	AutoBuso = false,
 	AutoKen = false,
-	SafeMode = true,
+	SafeMode = false,
 	SafeHP = 30,
-	AntiAFK = true,
+	AntiAFK = false,
 }
 
 local function GetCharacter(plr)
@@ -1932,7 +1932,7 @@ RightSec:AddDivider()
 RightSec:AddToggle({
 	Title = "Silent Aim Assist",
 	Flag = "SilentAimAssist",
-	Default = false,
+	Default = true,
 	Callback = function(v)
 		Config.SilentAimAssist = v
 	end,
@@ -2022,7 +2022,7 @@ CombatLeft:AddSlider({
 CombatLeft:AddToggle({
 	Title = "Auto Buso Haki",
 	Flag = "AutoBuso",
-	Default = true,
+	Default = false,
 	Callback = function(v)
 		Config.AutoBuso = v
 	end,
@@ -2040,7 +2040,7 @@ CombatLeft:AddToggle({
 CombatRight:AddToggle({
 	Title = "Safe Mode (Sky Escape)",
 	Flag = "SafeMode",
-	Default = true,
+	Default = false,
 	Callback = function(v)
 		Config.SafeMode = v
 	end,
@@ -2062,7 +2062,7 @@ CombatRight:AddSlider({
 CombatRight:AddToggle({
 	Title = "Anti-AFK",
 	Flag = "AntiAFK",
-	Default = true,
+	Default = false,
 	Callback = function(v)
 		Config.AntiAFK = v
 	end,
@@ -2148,7 +2148,15 @@ local ConfigTab = Window:CreateTab({
 	Title = "Config",
 	Description = "Save and load profiles",
 })
-ConfigTab:AddConfigManager()
+local cfgManager = ConfigTab:AddConfigManager()
+
+if not Window.Profiles["Default"] then
+	Window:SaveProfile("Default")
+	Window:SetAutoload("Default")
+	cfgManager:Refresh()
+else
+	Window:LoadAutoload()
+end
 
 if Window.Categories.Settings then
 	Window.Categories.Settings.LastTab = ConfigTab
