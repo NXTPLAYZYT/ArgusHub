@@ -2323,6 +2323,7 @@ local AssistKeys = {
 	[Enum.KeyCode.C] = true,
 	[Enum.KeyCode.V] = true,
 	[Enum.KeyCode.F] = true,
+	[Enum.KeyCode.R] = true,
 }
 
 local function GetBestAssistTarget(cam)
