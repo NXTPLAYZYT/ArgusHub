@@ -1321,6 +1321,7 @@ local Config = {
 	AutoChase = false,
 	ChaseSpeed = 240,
 	KeyTPToTarget = false,
+	KeyTPKey = Enum.KeyCode.T,
 	KeyTPMode = "Fast Tween (Safer)",
 	AutoSkill = false,
 	SkillDelayMs = 220,
@@ -2031,7 +2032,7 @@ CombatLeft:AddSlider({
 })
 
 CombatLeft:AddToggle({
-	Title = "R-Key TP to Target",
+	Title = "Keybind TP to Target",
 	Flag = "KeyTPToTarget",
 	Default = false,
 	Callback = function(v)
@@ -2039,8 +2040,17 @@ CombatLeft:AddToggle({
 	end,
 })
 
+CombatLeft:AddKeybind({
+	Title = "TP Keybind",
+	Flag = "KeyTPKey",
+	Default = Enum.KeyCode.T,
+	Callback = function(v)
+		Config.KeyTPKey = v
+	end,
+})
+
 CombatLeft:AddDropdown({
-	Title = "R-TP Mode",
+	Title = "TP Mode",
 	Flag = "KeyTPMode",
 	Default = "Fast Tween (Safer)",
 	Options = { "Fast Tween (Safer)", "Instant CFrame (Risky)" },
@@ -2397,7 +2407,7 @@ table.insert(Connections, UserInputService.InputBegan:Connect(function(input)
 	if not Alive or UserInputService:GetFocusedTextBox() then
 		return
 	end
-	if Config.KeyTPToTarget and input.KeyCode == Enum.KeyCode.R then
+	if Config.KeyTPToTarget and input.KeyCode == Config.KeyTPKey then
 		local tpPlr = (Config.Camlock and CurrentTarget) or SilentTarget or CurrentTarget
 		if tpPlr then
 			local _, tHrp = GetCharacter(tpPlr)
