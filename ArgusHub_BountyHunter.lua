@@ -2291,21 +2291,35 @@ local function GetBestAssistTarget(cam)
 	return best
 end
 
-local function ApplySilentAimStep()
-	if SilentAimHooked then
-		return
-	end
+local function ApplySilentAimStep(isSkillCast)
 	local cam = Workspace.CurrentCamera
 	if not cam then
 		return
 	end
 	local pick = GetBestAssistTarget(cam)
-	if pick and pick.part then
-		local vel = pick.part.AssemblyLinearVelocity or pick.part.Velocity or Vector3.zero
-		local predicted = pick.part.Position + (vel * (tonumber(Config.Prediction) or 0))
+	if not pick or not pick.part then
+		return
+	end
+
+	local vel = pick.part.AssemblyLinearVelocity or pick.part.Velocity or Vector3.zero
+	local predicted = pick.part.Position + (vel * (tonumber(Config.Prediction) or 0))
+
+	-- Face character horizontally toward target for directional melee/sword/fruit skills
+	if isSkillCast then
+		local _, myHrp = GetCharacter(LocalPlayer)
+		if myHrp then
+			local flatTarget = Vector3.new(predicted.X, myHrp.Position.Y, predicted.Z)
+			if (flatTarget - myHrp.Position).Magnitude > 0.5 then
+				myHrp.CFrame = CFrame.lookAt(myHrp.Position, flatTarget)
+			end
+		end
+	end
+
+	-- Align camera if hookmetamethod is unavailable on this executor
+	if not SilentAimHooked then
 		local goal = CFrame.lookAt(cam.CFrame.Position, predicted)
-		local strength = math.clamp(tonumber(Config.AssistStrength) or 0.55, 0.15, 1)
-		cam.CFrame = cam.CFrame:Lerp(goal, strength)
+		local strength = isSkillCast and 1 or math.clamp(tonumber(Config.AssistStrength) or 0.55, 0.15, 1)
+		cam.CFrame = strength >= 1 and goal or cam.CFrame:Lerp(goal, strength)
 	end
 end
 
@@ -2313,9 +2327,10 @@ table.insert(Connections, UserInputService.InputBegan:Connect(function(input)
 	if not Alive or not Config.SilentAimAssist or UserInputService:GetFocusedTextBox() then
 		return
 	end
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or AssistKeys[input.KeyCode] then
+	local isSkill = AssistKeys[input.KeyCode] == true
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or isSkill then
 		AssistUntil = os.clock() + 0.35
-		ApplySilentAimStep()
+		ApplySilentAimStep(isSkill)
 	end
 end))
 
@@ -2325,7 +2340,7 @@ table.insert(Connections, UserInputService.InputEnded:Connect(function(input)
 	end
 	if AssistKeys[input.KeyCode] then
 		AssistUntil = os.clock() + 0.25
-		ApplySilentAimStep()
+		ApplySilentAimStep(true)
 	end
 end))
 
