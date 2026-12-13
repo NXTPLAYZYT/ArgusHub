@@ -2443,7 +2443,7 @@ local function IsValidPvPTarget(plr)
 	if not plr or plr == LocalPlayer then
 		return false
 	end
-	if Config.PvPTeamCheck and LocalPlayer.Team and plr.Team and plr.Team == LocalPlayer.Team then
+	if Config.PvPTeamCheck and LocalPlayer.Team and plr.Team and LocalPlayer.Team.Name == "Marines" and plr.Team.Name == "Marines" then
 		return false
 	end
 	local char = plr.Character

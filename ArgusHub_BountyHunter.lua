@@ -1538,7 +1538,7 @@ local function IsValidTarget(plr)
 	if not plr or plr == LocalPlayer then
 		return false
 	end
-	if Config.TeamCheck and LocalPlayer.Team and plr.Team and plr.Team == LocalPlayer.Team then
+	if Config.TeamCheck and LocalPlayer.Team and plr.Team and LocalPlayer.Team.Name == "Marines" and plr.Team.Name == "Marines" then
 		return false
 	end
 	local char, hrp = GetCharacter(plr)
@@ -2269,9 +2269,9 @@ local function GetBestAssistTarget(cam)
 		and (cam.ViewportSize / 2)
 		or UserInputService:GetMouseLocation()
 
-	local best, bestScore = nil, math.huge
+	local best, bestScreenDist = nil, Config.AssistFOV
 	for _, plr in ipairs(Players:GetPlayers()) do
-		local valid, worldDist = IsValidTarget(plr)
+		local valid = IsValidTarget(plr)
 		if valid and plr.Character then
 			local part = plr.Character:FindFirstChild(Config.AimPart)
 				or plr.Character:FindFirstChild("HumanoidRootPart")
@@ -2280,13 +2280,9 @@ local function GetBestAssistTarget(cam)
 				local screenPos, onScreen = cam:WorldToViewportPoint(part.Position)
 				if onScreen and screenPos.Z > 0 then
 					local screenDist = (Vector2.new(screenPos.X, screenPos.Y) - aimOrigin).Magnitude
-					if screenDist <= Config.AssistFOV then
-						-- Prioritize nearby fighters inside FOV instead of distant background players
-						local score = worldDist + (screenDist * 0.35)
-						if score < bestScore then
-							bestScore = score
-							best = { plr = plr, part = part }
-						end
+					if screenDist <= bestScreenDist then
+						bestScreenDist = screenDist
+						best = { plr = plr, part = part }
 					end
 				end
 			end
