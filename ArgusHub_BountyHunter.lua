@@ -1311,6 +1311,7 @@ local Config = {
 	SilentAimAssist = true,
 	ShowFOVCircle = true,
 	AssistFOV = 260,
+	AssistRange = 800,
 	AssistStrength = 0.55,
 
 	PlayerESP = true,
@@ -1982,6 +1983,19 @@ RightSec:AddSlider({
 })
 
 RightSec:AddSlider({
+	Title = "Assist Range",
+	Flag = "AssistRange",
+	Default = 800,
+	Min = 50,
+	Max = 3000,
+	Step = 50,
+	Suffix = "m",
+	Callback = function(v)
+		Config.AssistRange = v
+	end,
+})
+
+RightSec:AddSlider({
 	Title = "Assist Strength",
 	Flag = "AssistStrength",
 	Default = 0.55,
@@ -2319,10 +2333,11 @@ local function GetBestAssistTarget(cam)
 		and (cam.ViewportSize / 2)
 		or UserInputService:GetMouseLocation()
 
+	local maxRange = tonumber(Config.AssistRange) or 800
 	local best, bestScreenDist = nil, Config.AssistFOV
 	for _, plr in ipairs(Players:GetPlayers()) do
-		local valid = IsValidTarget(plr)
-		if valid and plr.Character then
+		local valid, worldDist = IsValidTarget(plr)
+		if valid and worldDist <= maxRange and plr.Character then
 			local part = plr.Character:FindFirstChild(Config.AimPart)
 				or plr.Character:FindFirstChild("HumanoidRootPart")
 				or plr.Character:FindFirstChild("Head")
