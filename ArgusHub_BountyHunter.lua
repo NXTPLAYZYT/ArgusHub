@@ -1321,6 +1321,7 @@ local Config = {
 	AutoChase = false,
 	ChaseSpeed = 240,
 	KeyTPToTarget = false,
+	FlashStepTP = false,
 	KeyTPKey = Enum.KeyCode.T,
 	KeyTPMode = "Fast Tween (Safer)",
 	AutoSkill = false,
@@ -2032,6 +2033,15 @@ CombatLeft:AddSlider({
 })
 
 CombatLeft:AddToggle({
+	Title = "Flash Step TP on R",
+	Flag = "FlashStepTP",
+	Default = false,
+	Callback = function(v)
+		Config.FlashStepTP = v
+	end,
+})
+
+CombatLeft:AddToggle({
 	Title = "Keybind TP to Target",
 	Flag = "KeyTPToTarget",
 	Default = false,
@@ -2415,20 +2425,20 @@ table.insert(Connections, UserInputService.InputBegan:Connect(function(input)
 	if not Alive or UserInputService:GetFocusedTextBox() then
 		return
 	end
-	if Config.KeyTPToTarget and input.KeyCode == Config.KeyTPKey then
+	if (Config.KeyTPToTarget and input.KeyCode == Config.KeyTPKey) or (Config.FlashStepTP and input.KeyCode == Enum.KeyCode.R) then
 		local tpPlr = (Config.Camlock and CurrentTarget) or SilentTarget or CurrentTarget
 		if tpPlr then
 			local _, tHrp = GetCharacter(tpPlr)
 			local _, myHrp = GetCharacter(LocalPlayer)
 			if tHrp and myHrp then
-				local dest = CFrame.new(tHrp.Position + Vector3.new(0, 4, 4))
+				local dest = CFrame.new(tHrp.Position + Vector3.new(0, 3, 4))
 				if Config.KeyTPMode == "Instant CFrame (Risky)" then
 					StopTween()
 					myHrp.CFrame = dest
 				else
 					task.spawn(function()
 						TweenTo(dest, 320, function()
-							return not Alive or not Config.KeyTPToTarget
+							return not Alive or (not Config.KeyTPToTarget and not Config.FlashStepTP)
 						end)
 						ClearBodyVelocity()
 					end)
