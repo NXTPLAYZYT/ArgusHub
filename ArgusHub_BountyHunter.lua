@@ -116,6 +116,21 @@ local function inputBinding(input)
     if input.KeyCode and input.KeyCode~=Enum.KeyCode.Unknown then return input.KeyCode end
     if input.UserInputType and table.find({"MouseButton1","MouseButton2","MouseButton3"},input.UserInputType.Name) then return input.UserInputType end
 end
+local function resolveArgusLogo(configLogo)
+    if configLogo then return configLogo end
+    local getAsset = (type(getcustomasset) == "function" and getcustomasset) or (type(getsynasset) == "function" and getsynasset)
+    if getAsset and type(writefile) == "function" and type(isfile) == "function" then
+        local ok, asset = pcall(function()
+            if not isfile("ArgusClient.png") then
+                local raw = game:HttpGet("https://raw.githubusercontent.com/NXTPLAYZYT/ArgusHub/main/ArgusClient.png")
+                if type(raw) == "string" and #raw > 0 then writefile("ArgusClient.png", raw) end
+            end
+            if isfile("ArgusClient.png") then return getAsset("ArgusClient.png") end
+        end)
+        if ok and type(asset) == "string" and asset ~= "" then return asset end
+    end
+    return nil
+end
 function Library:CreateWindow(config)
     config=config or {}
     assert(config.ProfileStore==nil or (type(config.ProfileStore)=="table" and (config.ProfileStore.Profiles==nil or type(config.ProfileStore.Profiles)=="table")),"ProfileStore must be a table with an optional Profiles table")
@@ -215,9 +230,10 @@ function Library:CreateWindow(config)
     local function bindCamera() if cameraConnection then cameraConnection:Disconnect() end; if workspace.CurrentCamera then cameraConnection=w:Connect(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"),fit) end; fit() end
     w:Connect(workspace:GetPropertyChangedSignal("CurrentCamera"),bindCamera); bindCamera()
     local sidebar=w:Frame(root,{Name="IconRail",Size=UDim2.new(0,80,1,0),BackgroundTransparency=w.Theme.SidebarTransparency or 0},"Sidebar");w.Sidebar=sidebar
+    local resolvedLogo=resolveArgusLogo(config.Logo)
     local drag=w:Button(sidebar,{Name="DragHandle",Size=UDim2.fromOffset(80,67)})
-    if config.Logo then
-        w:Icon(drag,config.Logo,{Position=UDim2.fromOffset(20,16),Size=UDim2.fromOffset(40,40)},"White")
+    if resolvedLogo then
+        local logoImg=make("ImageLabel",{Name="ArgusLogoImg",Position=UDim2.fromOffset(20,15),Size=UDim2.fromOffset(40,40),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,BorderSizePixel=0,Image=resolvedLogo},drag); corner(logoImg,8)
     else
         local logoBadge=w:Frame(drag,{Name="ArgusLogo",Position=UDim2.fromOffset(21,15),Size=UDim2.fromOffset(38,38),BackgroundTransparency=0.35},"Panel"); corner(logoBadge,10); w:Stroke(logoBadge)
         w:Text(logoBadge,config.LogoText or "A",{Size=UDim2.fromScale(1,1),Font=Enum.Font.BuilderSansBold,TextSize=22,TextXAlignment=Enum.TextXAlignment.Center,TextYAlignment=Enum.TextYAlignment.Center},"White")
@@ -296,8 +312,8 @@ function Library:CreateWindow(config)
     local modalInput=w:Bind(make("TextBox",{Name="SearchModalInput",Position=UDim2.fromOffset(16,47),Size=UDim2.new(1,-32,0,33),Text="",PlaceholderText="Type to search...",ClearTextOnFocus=false,Font=Enum.Font.BuilderSans,TextSize=12,TextXAlignment=Enum.TextXAlignment.Left,BorderSizePixel=0,ZIndex=183},results),"BackgroundColor3","Panel"); w:Bind(modalInput,"TextColor3","Text"); w:Bind(modalInput,"PlaceholderColor3","Muted"); corner(modalInput,4); pad(modalInput,11,0); w.ModalSearchBox=modalInput
     local resultList=make("ScrollingFrame",{Active=true,Position=UDim2.fromOffset(16,92),Size=UDim2.new(1,-32,1,-106),CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,BorderSizePixel=0,BackgroundTransparency=1,ScrollBarThickness=2,ZIndex=182},results); list(resultList,3); w:Bind(resultList,"ScrollBarImageColor3","Accent")
     local restore=w:Button(gui,{Name="Restore",Position=UDim2.fromOffset(18,160),Size=UDim2.fromOffset(44,44),Visible=true,BackgroundTransparency=0.2,ZIndex=90},"Sidebar"); corner(restore,12); w:Stroke(restore)
-    if config.Logo then
-        w:Icon(restore,config.Logo,{Position=UDim2.fromOffset(9,9),Size=UDim2.fromOffset(26,26),ZIndex=91},"White")
+    if resolvedLogo then
+        local rImg=make("ImageLabel",{Name="RestoreImg",Position=UDim2.fromOffset(6,6),Size=UDim2.fromOffset(32,32),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,BorderSizePixel=0,Image=resolvedLogo,ZIndex=91},restore); corner(rImg,8)
     else
         w:Text(restore,config.LogoText or "A",{Size=UDim2.fromScale(1,1),Font=Enum.Font.BuilderSansBold,TextSize=22,TextXAlignment=Enum.TextXAlignment.Center,TextYAlignment=Enum.TextYAlignment.Center,ZIndex=91},"White")
     end
@@ -385,8 +401,8 @@ function Library:CreateWindow(config)
         if i.KeyCode==w.Keybind then w:Toggle() end
     end)
     local watermark=w:Frame(gui,{Name="Watermark",AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-14,0,14),Size=UDim2.fromOffset(80,30),Visible=config.Watermark~=false},"Sidebar"); corner(watermark,5); w:Stroke(watermark)
-    if config.Logo then
-        w:Icon(watermark,config.Logo,{Position=UDim2.fromOffset(7,5),Size=UDim2.fromOffset(15,15)},"White")
+    if resolvedLogo then
+        local wImg=make("ImageLabel",{Name="WatermarkImg",Position=UDim2.fromOffset(6,5),Size=UDim2.fromOffset(18,18),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit,BorderSizePixel=0,Image=resolvedLogo},watermark); corner(wImg,4)
     else
         w:Text(watermark,config.LogoText or "A",{Position=UDim2.fromOffset(7,0),Size=UDim2.fromOffset(16,30),Font=Enum.Font.BuilderSansBold,TextSize=12,TextXAlignment=Enum.TextXAlignment.Center,TextYAlignment=Enum.TextYAlignment.Center},"White")
     end
