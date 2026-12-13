@@ -1968,7 +1968,7 @@ RightSec:AddSlider({
 	Title = "Assist FOV",
 	Flag = "AssistFOV",
 	Default = 260,
-	Min = 80,
+	Min = 0,
 	Max = 600,
 	Step = 10,
 	Callback = function(v)
@@ -2282,6 +2282,10 @@ local AssistKeys = {
 }
 
 local function GetBestAssistTarget(cam)
+	local fov = tonumber(Config.AssistFOV) or 0
+	if fov <= 0 then
+		return nil
+	end
 	local _, myHrp = GetCharacter(LocalPlayer)
 	if not myHrp then
 		return nil
@@ -2427,21 +2431,22 @@ RunService:BindToRenderStep("ArgusBountyCamlock", Enum.RenderPriority.Camera.Val
 	end
 
 	local cam = Workspace.CurrentCamera
-	if Config.SilentAimAssist and cam then
+	if Config.SilentAimAssist and cam and (tonumber(Config.AssistFOV) or 0) > 0 then
 		local pick = GetBestAssistTarget(cam)
 		SilentTarget = pick and pick.plr or nil
 		SilentTargetPart = pick and pick.part or nil
 	else
 		SilentTarget = nil
 		SilentTargetPart = nil
+		AssistUntil = 0
 	end
 
 	-- Update FOV Circle
-	if Config.ShowFOVCircle and Config.SilentAimAssist and cam then
+	local r = tonumber(Config.AssistFOV) or 0
+	if Config.ShowFOVCircle and Config.SilentAimAssist and cam and r > 0 then
 		local aimOrigin = (UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter)
 			and (cam.ViewportSize / 2)
 			or UserInputService:GetMouseLocation()
-		local r = tonumber(Config.AssistFOV) or 260
 		FOVCircleFrame.Visible = true
 		FOVCircleFrame.Size = UDim2.fromOffset(r * 2, r * 2)
 		FOVCircleFrame.Position = UDim2.fromOffset(aimOrigin.X, aimOrigin.Y)
@@ -2511,7 +2516,7 @@ RunService:BindToRenderStep("ArgusBountyCamlock", Enum.RenderPriority.Camera.Val
 				cam.CFrame = cam.CFrame:Lerp(goal, 1 - smooth)
 			end
 		end
-	elseif not SilentAimHooked and Config.SilentAimAssist and os.clock() <= AssistUntil then
+	elseif not SilentAimHooked and Config.SilentAimAssist and SilentTargetPart and os.clock() <= AssistUntil then
 		local cam = Workspace.CurrentCamera
 		if cam then
 			local pick = GetBestAssistTarget(cam)
