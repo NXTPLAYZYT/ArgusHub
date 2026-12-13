@@ -2225,32 +2225,46 @@ local AssistKeys = {
 }
 
 local function GetBestAssistTarget(cam)
-	local mousePos = UserInputService:GetMouseLocation()
-	local centerPos = cam.ViewportSize / 2
-	local best, bestDist = nil, Config.AssistFOV
+	local _, myHrp = GetCharacter(LocalPlayer)
+	if not myHrp then
+		return nil
+	end
+
+	-- Respect Manual target if TargetMode == "Manual"
+	if Config.TargetMode == "Manual" and CurrentTarget and CurrentTarget.Character and IsValidTarget(CurrentTarget) then
+		local part = CurrentTarget.Character:FindFirstChild(Config.AimPart)
+			or CurrentTarget.Character:FindFirstChild("HumanoidRootPart")
+			or CurrentTarget.Character:FindFirstChild("Head")
+		if part then
+			return { plr = CurrentTarget, part = part }
+		end
+	end
+
+	local aimOrigin = (UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter)
+		and (cam.ViewportSize / 2)
+		or UserInputService:GetMouseLocation()
+
+	local best, bestScore = nil, math.huge
 	for _, plr in ipairs(Players:GetPlayers()) do
-		if IsValidTarget(plr) and plr.Character then
+		local valid, worldDist = IsValidTarget(plr)
+		if valid and plr.Character then
 			local part = plr.Character:FindFirstChild(Config.AimPart)
 				or plr.Character:FindFirstChild("HumanoidRootPart")
 				or plr.Character:FindFirstChild("Head")
 			if part then
 				local screenPos, onScreen = cam:WorldToViewportPoint(part.Position)
 				if onScreen and screenPos.Z > 0 then
-					local sp = Vector2.new(screenPos.X, screenPos.Y)
-					local d = math.min((sp - mousePos).Magnitude, (sp - centerPos).Magnitude)
-					if d <= bestDist then
-						bestDist = d
-						best = { plr = plr, part = part }
+					local screenDist = (Vector2.new(screenPos.X, screenPos.Y) - aimOrigin).Magnitude
+					if screenDist <= Config.AssistFOV then
+						-- Prioritize nearby fighters inside FOV instead of distant background players
+						local score = worldDist + (screenDist * 0.35)
+						if score < bestScore then
+							bestScore = score
+							best = { plr = plr, part = part }
+						end
 					end
 				end
 			end
-		end
-	end
-	if not best and CurrentTarget and CurrentTarget.Character and Config.AssistFOV >= 450 then
-		local part = CurrentTarget.Character:FindFirstChild(Config.AimPart)
-			or CurrentTarget.Character:FindFirstChild("HumanoidRootPart")
-		if part then
-			best = { plr = CurrentTarget, part = part }
 		end
 	end
 	return best
