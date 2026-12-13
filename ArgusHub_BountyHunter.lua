@@ -1306,7 +1306,8 @@ local Config = {
 	InCombatOnly = false,
 	MaxDistance = 1500,
 	Prediction = 0.14,
-	Smoothness = 0.22,
+	Smoothness = 0.05,
+	CamlockShiftLock = true,
 
 	SilentAimAssist = true,
 	ShowFOVCircle = true,
@@ -1899,12 +1900,26 @@ LeftSec:AddSlider({
 LeftSec:AddSlider({
 	Title = "Smoothness",
 	Flag = "Smoothness",
-	Default = 0.22,
-	Min = 0.05,
+	Default = 0.05,
+	Min = 0,
 	Max = 0.95,
 	Step = 0.05,
 	Callback = function(v)
 		Config.Smoothness = v
+	end,
+})
+
+LeftSec:AddToggle({
+	Title = "Auto Shift-Lock on Camlock",
+	Flag = "CamlockShiftLock",
+	Default = true,
+	Callback = function(v)
+		Config.CamlockShiftLock = v
+		if not v then
+			pcall(function()
+				UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+			end)
+		end
 	end,
 })
 
@@ -2489,6 +2504,11 @@ RunService:BindToRenderStep("ArgusBountyCamlock", Enum.RenderPriority.Camera.Val
 		local char = CurrentTarget.Character
 		local cam = Workspace.CurrentCamera
 		if char and cam then
+			if Config.CamlockShiftLock and not Window.Popup then
+				pcall(function()
+					UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+				end)
+			end
 			local part = char:FindFirstChild(Config.AimPart)
 				or char:FindFirstChild("HumanoidRootPart")
 				or char:FindFirstChild("Head")
@@ -2496,8 +2516,8 @@ RunService:BindToRenderStep("ArgusBountyCamlock", Enum.RenderPriority.Camera.Val
 				local vel = part.AssemblyLinearVelocity or part.Velocity or Vector3.zero
 				local predicted = part.Position + (vel * (tonumber(Config.Prediction) or 0))
 				local goal = CFrame.lookAt(cam.CFrame.Position, predicted)
-				local smooth = math.clamp(tonumber(Config.Smoothness) or 0.22, 0.05, 0.95)
-				cam.CFrame = cam.CFrame:Lerp(goal, 1 - smooth)
+				local smooth = math.clamp(tonumber(Config.Smoothness) or 0.05, 0, 0.95)
+				cam.CFrame = smooth <= 0 and goal or cam.CFrame:Lerp(goal, 1 - smooth)
 			end
 		end
 	elseif Config.SilentAimAssist and SilentTargetPart and os.clock() <= AssistUntil then
