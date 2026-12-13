@@ -1440,6 +1440,11 @@ local function Cleanup()
 			Window:Destroy()
 		end)
 	end
+	if FOVGui then
+		pcall(function()
+			FOVGui:Destroy()
+		end)
+	end
 end
 
 genv.__ARGUS_BH_CLEANUP = Cleanup
@@ -2245,7 +2250,14 @@ CamHudText.Text = "Camlock: OFF  |  Target: None"
 CamHudText.ZIndex = 86
 CamHudText.Parent = CamHudFrame
 
--- Native Liquid Glass FOV Circle (Xeno-safe, no Drawing needed)
+-- Native Liquid Glass FOV Circle (dedicated ScreenGui, Xeno-safe)
+local FOVGui = Instance.new("ScreenGui")
+FOVGui.Name = "ArgusFOVGui"
+FOVGui.ResetOnSpawn = false
+FOVGui.IgnoreGuiInset = true
+FOVGui.DisplayOrder = 999
+FOVGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
 local FOVCircleFrame = Instance.new("Frame")
 FOVCircleFrame.Name = "ArgusFOVCircle"
 FOVCircleFrame.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -2253,9 +2265,9 @@ FOVCircleFrame.Position = UDim2.fromScale(0.5, 0.5)
 FOVCircleFrame.Size = UDim2.fromOffset(Config.AssistFOV * 2, Config.AssistFOV * 2)
 FOVCircleFrame.BackgroundTransparency = 1
 FOVCircleFrame.BorderSizePixel = 0
-FOVCircleFrame.Visible = false
+FOVCircleFrame.Visible = true
 FOVCircleFrame.ZIndex = 10
-FOVCircleFrame.Parent = Window.Gui
+FOVCircleFrame.Parent = FOVGui
 
 local FOVCircleCorner = Instance.new("UICorner")
 FOVCircleCorner.CornerRadius = UDim.new(1, 0)
@@ -2263,8 +2275,9 @@ FOVCircleCorner.Parent = FOVCircleFrame
 
 local FOVCircleStroke = Instance.new("UIStroke")
 FOVCircleStroke.Color = Color3.fromRGB(255, 255, 255)
-FOVCircleStroke.Transparency = 0.45
-FOVCircleStroke.Thickness = 1.5
+FOVCircleStroke.Transparency = 0.1
+FOVCircleStroke.Thickness = 2
+FOVCircleStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 FOVCircleStroke.Parent = FOVCircleFrame
 
 -- Runtime Loops
