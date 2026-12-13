@@ -2224,26 +2224,9 @@ local AssistKeys = {
 	[Enum.KeyCode.F] = true,
 }
 
-table.insert(Connections, UserInputService.InputBegan:Connect(function(input)
-	if not Alive or not Config.SilentAimAssist or UserInputService:GetFocusedTextBox() then
-		return
-	end
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or AssistKeys[input.KeyCode] then
-		AssistUntil = os.clock() + 0.35
-	end
-end))
-
-table.insert(Connections, UserInputService.InputEnded:Connect(function(input)
-	if not Alive or not Config.SilentAimAssist or UserInputService:GetFocusedTextBox() then
-		return
-	end
-	if AssistKeys[input.KeyCode] then
-		AssistUntil = os.clock() + 0.25
-	end
-end))
-
 local function GetBestAssistTarget(cam)
 	local mousePos = UserInputService:GetMouseLocation()
+	local centerPos = cam.ViewportSize / 2
 	local best, bestDist = nil, Config.AssistFOV
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if IsValidTarget(plr) and plr.Character then
@@ -2253,7 +2236,8 @@ local function GetBestAssistTarget(cam)
 			if part then
 				local screenPos, onScreen = cam:WorldToViewportPoint(part.Position)
 				if onScreen and screenPos.Z > 0 then
-					local d = (Vector2.new(screenPos.X, screenPos.Y) - mousePos).Magnitude
+					local sp = Vector2.new(screenPos.X, screenPos.Y)
+					local d = math.min((sp - mousePos).Magnitude, (sp - centerPos).Magnitude)
 					if d <= bestDist then
 						bestDist = d
 						best = { plr = plr, part = part }
@@ -2262,8 +2246,50 @@ local function GetBestAssistTarget(cam)
 			end
 		end
 	end
+	if not best and CurrentTarget and CurrentTarget.Character and Config.AssistFOV >= 450 then
+		local part = CurrentTarget.Character:FindFirstChild(Config.AimPart)
+			or CurrentTarget.Character:FindFirstChild("HumanoidRootPart")
+		if part then
+			best = { plr = CurrentTarget, part = part }
+		end
+	end
 	return best
 end
+
+local function ApplySilentAimStep()
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local pick = GetBestAssistTarget(cam)
+	if pick and pick.part then
+		local vel = pick.part.AssemblyLinearVelocity or pick.part.Velocity or Vector3.zero
+		local predicted = pick.part.Position + (vel * (tonumber(Config.Prediction) or 0))
+		local goal = CFrame.lookAt(cam.CFrame.Position, predicted)
+		local strength = math.clamp(tonumber(Config.AssistStrength) or 0.55, 0.15, 1)
+		cam.CFrame = cam.CFrame:Lerp(goal, strength)
+	end
+end
+
+table.insert(Connections, UserInputService.InputBegan:Connect(function(input)
+	if not Alive or not Config.SilentAimAssist or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or AssistKeys[input.KeyCode] then
+		AssistUntil = os.clock() + 0.35
+		ApplySilentAimStep()
+	end
+end))
+
+table.insert(Connections, UserInputService.InputEnded:Connect(function(input)
+	if not Alive or not Config.SilentAimAssist or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	if AssistKeys[input.KeyCode] then
+		AssistUntil = os.clock() + 0.25
+		ApplySilentAimStep()
+	end
+end))
 
 local LockedTarget = nil
 
