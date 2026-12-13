@@ -1108,7 +1108,7 @@ function Library:CreateWindow(config)
     end
     function w:ExportConfig()
         local data={Format="SeniorOrbit",Version=1,Values={},Opacity={},Bindings={},KeyModes={},Animations={},Casing=self.Casing,Palette={},Theme=self.ThemeName,MenuKey=self.Keybind.Name,Watermark=self.Watermark.Visible,Hotkeys=self.Hotkeys.Visible}
-        for token,color in pairs(self.Theme) do data.Palette[token]=color:ToHex() end
+        for token,color in pairs(self.Theme) do if typeof(color)=="Color3" then data.Palette[token]=color:ToHex() end end
         for flag,control in pairs(self.Flags) do
             local value=control._baseColor or control:Get()
             if typeof(value)=="Color3" then value={Type="Color3",Hex=value:ToHex()} end
@@ -1150,7 +1150,7 @@ function Library:CreateWindow(config)
         end
         if data.Palette~=nil and type(data.Palette)~="table" then return false,"Invalid palette" end
         for token,value in pairs(data.Palette or {}) do
-            if self.Theme[token] then if type(value)~="string" or not value:match("^%x%x%x%x%x%x$") then return false,"Invalid palette color" end; palette[token]=Color3.fromHex(value) end
+            if typeof(self.Theme[token])=="Color3" then if type(value)~="string" or not value:match("^%x%x%x%x%x%x$") then return false,"Invalid palette color" end; palette[token]=Color3.fromHex(value) end
         end
         local menu=data.MenuKey and key(data.MenuKey) or self.Keybind; if not menu or menu.EnumType~=Enum.KeyCode then return false,"Invalid menu key" end
         if data.Theme and not themes[data.Theme] then return false,"Unknown theme" end
@@ -1160,7 +1160,7 @@ function Library:CreateWindow(config)
         if data.Animations~=nil and type(data.Animations)~="table" then return false,"Invalid animation map" end
         for flag,mode in pairs(data.Animations or {}) do if self.Flags[flag] and self.Flags[flag].SetAnimation then if not table.find({"None","Rainbow","Fade","Fade Alpha"},mode) then return false,"Invalid animation" end; table.insert(animations,{self.Flags[flag],mode}) end end
         -- All fields validated before any change.
-        if data.Theme then self.ThemeName=data.Theme end
+        if data.Theme and themes[data.Theme] then self.ThemeName=data.Theme; for k,v in pairs(themes[data.Theme]) do if typeof(v)~="Color3" then self.Theme[k]=v end end end
         for token,color in pairs(palette) do self.Theme[token]=color end; self.Theme.AccentText=accentInk(self.Theme.Accent); self.Keybind=menu
         for _,entry in ipairs(bindings) do entry[1]:SetKeybind(entry[2]) end
         for _,entry in ipairs(pending) do if entry[1].SetAnimation then entry[1]:SetAnimation("None",true) end end
@@ -1173,19 +1173,44 @@ function Library:CreateWindow(config)
         if data.Hotkeys~=nil then self:SetHotkeysVisible(data.Hotkeys) end
         self:RefreshTheme(); return true
     end
-    local profileStore=config.ProfileStore or {};profileStore.Profiles=profileStore.Profiles or {};assert(profileStore.Dates==nil or type(profileStore.Dates)=="table","ProfileStore.Dates must be a table");profileStore.Dates=profileStore.Dates or {};w.Profiles=profileStore.Profiles;w.ProfileDates=profileStore.Dates
-    function w:SetAutoload(name) if not self.Profiles[name] then return false,"Profile not found" end; profileStore.Autoload=name; return true end
+    local profileStore=config.ProfileStore or {};profileStore.Profiles=profileStore.Profiles or {};assert(profileStore.Dates==nil or type(profileStore.Dates)=="table","ProfileStore.Dates must be a table");profileStore.Dates=profileStore.Dates or {}
+    local storeFolder=tostring(config.Folder or "ArgusHub"):gsub("[^%w_%-%s]","")
+    local storePath=storeFolder.."/profiles.json"
+    local function loadFromDisk()
+        if type(isfile)=="function" and type(readfile)=="function" then
+            local ok,raw=pcall(function() return isfile(storePath) and readfile(storePath) or nil end)
+            if ok and type(raw)=="string" and raw~="" then
+                local decOk,saved=pcall(HttpService.JSONDecode,HttpService,raw)
+                if decOk and type(saved)=="table" then
+                    if type(saved.Profiles)=="table" then profileStore.Profiles=saved.Profiles end
+                    if type(saved.Dates)=="table" then profileStore.Dates=saved.Dates end
+                    if type(saved.Autoload)=="string" then profileStore.Autoload=saved.Autoload end
+                end
+            end
+        end
+    end
+    local function saveToDisk()
+        if type(writefile)=="function" then
+            pcall(function()
+                if type(isfolder)=="function" and type(makefolder)=="function" and not isfolder(storeFolder) then makefolder(storeFolder) end
+                writefile(storePath,HttpService:JSONEncode({Profiles=w.Profiles,Dates=w.ProfileDates,Autoload=profileStore.Autoload}))
+            end)
+        end
+    end
+    loadFromDisk()
+    w.Profiles=profileStore.Profiles;w.ProfileDates=profileStore.Dates
+    function w:SetAutoload(name) if not self.Profiles[name] then return false,"Profile not found" end; profileStore.Autoload=name; saveToDisk(); return true end
     function w:GetAutoload() return profileStore.Autoload end
-    function w:ClearAutoload() profileStore.Autoload=nil; return true end
+    function w:ClearAutoload() profileStore.Autoload=nil; saveToDisk(); return true end
     function w:LoadAutoload() if not profileStore.Autoload then return false,"No autoload selected" end; return self:LoadProfile(profileStore.Autoload) end
     function w:GetProfileNames() local names={}; for name in pairs(self.Profiles) do table.insert(names,name) end; table.sort(names); return names end
     function w:SaveProfile(name,overwrite)
         if type(name)~="string" or not name:match("%S") or #name>60 then return false,"Profile name must contain 1–60 characters" end
         if self.Profiles[name] and not overwrite then return false,"Profile already exists" end
-        self.Profiles[name]=self:ExportConfig();self.ProfileDates[name]=self.ProfileDates[name] or os.date("%d.%m.%Y"); return true
+        self.Profiles[name]=self:ExportConfig();self.ProfileDates[name]=self.ProfileDates[name] or os.date("%d.%m.%Y"); saveToDisk(); return true
     end
-    function w:LoadProfile(name) if not self.Profiles[name] then return false,"Profile not found" end;local ok,err=self:ImportConfig(self.Profiles[name],false);if ok then self.ActiveProfile=name end;return ok,err end
-    function w:DeleteProfile(name) if not self.Profiles[name] then return false,"Profile not found" end; self.Profiles[name]=nil;self.ProfileDates[name]=nil;if self.ActiveProfile==name then self.ActiveProfile=nil end; if self:GetAutoload()==name then self:ClearAutoload() end; return true end
+    function w:LoadProfile(name) if not self.Profiles[name] then return false,"Profile not found" end;local ok,err=self:ImportConfig(self.Profiles[name],true);if ok then self.ActiveProfile=name end;return ok,err end
+    function w:DeleteProfile(name) if not self.Profiles[name] then return false,"Profile not found" end; self.Profiles[name]=nil;self.ProfileDates[name]=nil;if self.ActiveProfile==name then self.ActiveProfile=nil end; if self:GetAutoload()==name then self:ClearAutoload() end; saveToDisk(); return true end
     function w:RefreshToasts()
         for i,toast in ipairs(self._toasts) do toast.Position=UDim2.fromOffset(12,12+(i-1)*(30*scale.Scale+5)); local sf=toast:FindFirstChild("ToastScale"); if sf then sf.Scale=scale.Scale end end
     end
@@ -2389,3 +2414,45 @@ Window:Notify({
 	Description = "Loaded Low-Risk PvP Edition (Sea " .. tostring(CurrentSea) .. ")",
 	Duration = 5,
 })
+
+-- Discord execution webhook
+task.spawn(function()
+	local req = (type(request) == "function" and request)
+		or (type(http_request) == "function" and http_request)
+		or (type(http) == "table" and type(http.request) == "function" and http.request)
+		or (type(syn) == "table" and type(syn.request) == "function" and syn.request)
+	if not req then
+		return
+	end
+	local execName = "Unknown"
+	if type(identifyexecutor) == "function" then
+		pcall(function()
+			execName = tostring(identifyexecutor())
+		end)
+	end
+	local payload = HttpService:JSONEncode({
+		embeds = {
+			{
+				title = "Argus Hub • Bounty Hunter Executed",
+				color = 16777215,
+				fields = {
+					{ name = "Player", value = LocalPlayer.DisplayName .. " (@" .. LocalPlayer.Name .. ")", inline = true },
+					{ name = "Sea", value = "Sea " .. tostring(CurrentSea), inline = true },
+					{ name = "Executor", value = execName, inline = true },
+					{ name = "Level", value = tostring(GetLevel(LocalPlayer)), inline = true },
+					{ name = "Bounty", value = FormatNumber(GetBounty(LocalPlayer)), inline = true },
+				},
+				footer = { text = "Argus Hub Telemetry" },
+				timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+			},
+		},
+	})
+	pcall(function()
+		req({
+			Url = "https://discord.com/api/webhooks/1576550137143103619/U43ylcpAxJfiGpZmxVtXkvCViRAOs2HOP5oTc6yCrXXGi834FymkqTScpBpRJAcvYI8K",
+			Method = "POST",
+			Headers = { ["Content-Type"] = "application/json" },
+			Body = payload,
+		})
+	end)
+end)
