@@ -1301,6 +1301,7 @@ local Config = {
 	ManualTarget = "",
 	AimPart = "HumanoidRootPart",
 	TeamCheck = true,
+	SkipAllies = true,
 	SkipForceField = true,
 	OnlyPvPReady = true,
 	InCombatOnly = false,
@@ -1578,11 +1579,58 @@ local function IsPlayerInCombat(plr, char)
 	return false
 end
 
+local AlliedNamesCache = {}
+local LastAllyScan = 0
+
+local function RefreshAllyCache()
+	if os.clock() - LastAllyScan < 1 then
+		return
+	end
+	LastAllyScan = os.clock()
+	table.clear(AlliedNamesCache)
+
+	local pg = LocalPlayer:FindFirstChild("PlayerGui")
+	local main = pg and pg:FindFirstChild("Main")
+	local alliesGui = main and main:FindFirstChild("Allies")
+	local container = alliesGui and (alliesGui:FindFirstChild("Container") or alliesGui)
+	local list = container and (container:FindFirstChild("List") or container:FindFirstChildOfClass("ScrollingFrame"))
+	if list then
+		for _, child in ipairs(list:GetChildren()) do
+			if child:IsA("Frame") or child:IsA("ImageLabel") or child:IsA("TextButton") then
+				AlliedNamesCache[child.Name:lower()] = true
+				for _, desc in ipairs(child:GetDescendants()) do
+					if desc:IsA("TextLabel") and desc.Text ~= "" then
+						AlliedNamesCache[desc.Text:lower()] = true
+					end
+				end
+			end
+		end
+	end
+end
+
+local function IsPlayerAllied(plr)
+	RefreshAllyCache()
+	if AlliedNamesCache[plr.Name:lower()] or AlliedNamesCache[plr.DisplayName:lower()] then
+		return true
+	end
+	local myData = LocalPlayer:FindFirstChild("Data")
+	local tData = plr:FindFirstChild("Data")
+	local myCrew = (myData and myData:FindFirstChild("Crew") and myData.Crew.Value) or LocalPlayer:GetAttribute("Crew")
+	local tCrew = (tData and tData:FindFirstChild("Crew") and tData.Crew.Value) or plr:GetAttribute("Crew")
+	if myCrew and tCrew and tostring(myCrew) ~= "" and tostring(myCrew) == tostring(tCrew) then
+		return true
+	end
+	return false
+end
+
 local function IsValidTarget(plr)
 	if not plr or plr == LocalPlayer then
 		return false
 	end
 	if Config.TeamCheck and LocalPlayer.Team and plr.Team and LocalPlayer.Team.Name == "Marines" and plr.Team.Name == "Marines" then
+		return false
+	end
+	if Config.SkipAllies and IsPlayerAllied(plr) then
 		return false
 	end
 	local char, hrp = GetCharacter(plr)
@@ -1902,6 +1950,15 @@ LeftSec:AddToggle({
 	Default = true,
 	Callback = function(v)
 		Config.TeamCheck = v
+	end,
+})
+
+LeftSec:AddToggle({
+	Title = "Skip Allied / Crew Players",
+	Flag = "SkipAllies",
+	Default = true,
+	Callback = function(v)
+		Config.SkipAllies = v
 	end,
 })
 
