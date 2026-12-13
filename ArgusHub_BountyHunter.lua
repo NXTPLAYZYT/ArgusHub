@@ -2167,7 +2167,7 @@ local CamHudFrame = Instance.new("Frame")
 CamHudFrame.Name = "ArgusCamlockHUD"
 CamHudFrame.AnchorPoint = Vector2.new(1, 0)
 CamHudFrame.Position = UDim2.new(1, -14, 0, 50)
-CamHudFrame.Size = UDim2.fromOffset(250, 28)
+CamHudFrame.Size = UDim2.fromOffset(290, 28)
 CamHudFrame.BackgroundColor3 = Color3.fromRGB(16, 16, 19)
 CamHudFrame.BackgroundTransparency = 0.18
 CamHudFrame.BorderSizePixel = 0
@@ -2292,6 +2292,7 @@ table.insert(Connections, UserInputService.InputEnded:Connect(function(input)
 end))
 
 local LockedTarget = nil
+local SilentTarget = nil
 
 pcall(function()
 	RunService:UnbindFromRenderStep("ArgusBountyCamlock")
@@ -2312,22 +2313,34 @@ RunService:BindToRenderStep("ArgusBountyCamlock", Enum.RenderPriority.Camera.Val
 		CurrentTarget = GetBestTarget()
 	end
 
+	local cam = Workspace.CurrentCamera
+	if Config.SilentAimAssist and cam then
+		local pick = GetBestAssistTarget(cam)
+		SilentTarget = pick and pick.plr or nil
+	else
+		SilentTarget = nil
+	end
+
 	-- Update Target Status label + Corner HUD (throttled)
 	if os.clock() - LastStatusUpdate >= 0.2 then
 		LastStatusUpdate = os.clock()
-		local camState = Config.Camlock and "ON" or "OFF"
-		CamHudDot.BackgroundColor3 = Config.Camlock and Color3.fromRGB(63, 195, 132) or Color3.fromRGB(140, 144, 152)
-		if CurrentTarget then
-			local _, tHrp, tHum = GetCharacter(CurrentTarget)
+		local displayTarget = Config.Camlock and CurrentTarget or (Config.SilentAimAssist and SilentTarget or CurrentTarget)
+		local anyActive = Config.Camlock or (Config.SilentAimAssist and SilentTarget ~= nil)
+		CamHudDot.BackgroundColor3 = anyActive and Color3.fromRGB(63, 195, 132) or (Config.SilentAimAssist and Color3.fromRGB(250, 250, 252) or Color3.fromRGB(140, 144, 152))
+
+		local modePrefix = Config.Camlock and "Camlock: ON" or (Config.SilentAimAssist and "Silent Aim: ON" or "Camlock: OFF")
+		if displayTarget then
+			local _, tHrp, tHum = GetCharacter(displayTarget)
 			local _, myHrp = GetCharacter(LocalPlayer)
 			local dist = (tHrp and myHrp) and math.floor((myHrp.Position - tHrp.Position).Magnitude) or 0
 			local hp = tHum and math.floor(tHum.Health) or 0
-			local bounty = FormatNumber(GetBounty(CurrentTarget))
-			TargetStatusLabel.Text = string.format("Target: %s | %d HP | %dm | %s B", CurrentTarget.DisplayName, hp, dist, bounty)
-			CamHudText.Text = string.format("Camlock: %s  |  Target: %s (%dm)", camState, CurrentTarget.DisplayName, dist)
+			local bounty = FormatNumber(GetBounty(displayTarget))
+			local labelPrefix = (not Config.Camlock and Config.SilentAimAssist) and "Silent Target" or "Target"
+			TargetStatusLabel.Text = string.format("%s: %s | %d HP | %dm | %s B", labelPrefix, displayTarget.DisplayName, hp, dist, bounty)
+			CamHudText.Text = string.format("%s  |  %s (%dm)", modePrefix, displayTarget.DisplayName, dist)
 		else
 			TargetStatusLabel.Text = "Target: None"
-			CamHudText.Text = string.format("Camlock: %s  |  Target: None", camState)
+			CamHudText.Text = string.format("%s  |  Target: None", modePrefix)
 		end
 	end
 
@@ -2388,8 +2401,9 @@ end)
 task.spawn(function()
 	while Alive do
 		if Config.PlayerESP then
+			local espTarget = Config.Camlock and CurrentTarget or (Config.SilentAimAssist and SilentTarget or CurrentTarget)
 			for _, plr in ipairs(Players:GetPlayers()) do
-				UpdatePlayerESP(plr, CurrentTarget)
+				UpdatePlayerESP(plr, espTarget)
 			end
 		end
 		TryAutoBuso()
