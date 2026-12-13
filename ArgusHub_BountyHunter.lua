@@ -1309,6 +1309,7 @@ local Config = {
 	Smoothness = 0.22,
 
 	SilentAimAssist = true,
+	ShowFOVCircle = true,
 	AssistFOV = 260,
 	AssistStrength = 0.55,
 
@@ -1954,6 +1955,15 @@ RightSec:AddToggle({
 	end,
 })
 
+RightSec:AddToggle({
+	Title = "Show FOV Circle",
+	Flag = "ShowFOVCircle",
+	Default = true,
+	Callback = function(v)
+		Config.ShowFOVCircle = v
+	end,
+})
+
 RightSec:AddSlider({
 	Title = "Assist FOV",
 	Flag = "AssistFOV",
@@ -2235,6 +2245,28 @@ CamHudText.Text = "Camlock: OFF  |  Target: None"
 CamHudText.ZIndex = 86
 CamHudText.Parent = CamHudFrame
 
+-- Native Liquid Glass FOV Circle (Xeno-safe, no Drawing needed)
+local FOVCircleFrame = Instance.new("Frame")
+FOVCircleFrame.Name = "ArgusFOVCircle"
+FOVCircleFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+FOVCircleFrame.Position = UDim2.fromScale(0.5, 0.5)
+FOVCircleFrame.Size = UDim2.fromOffset(Config.AssistFOV * 2, Config.AssistFOV * 2)
+FOVCircleFrame.BackgroundTransparency = 1
+FOVCircleFrame.BorderSizePixel = 0
+FOVCircleFrame.Visible = false
+FOVCircleFrame.ZIndex = 10
+FOVCircleFrame.Parent = Window.Gui
+
+local FOVCircleCorner = Instance.new("UICorner")
+FOVCircleCorner.CornerRadius = UDim.new(1, 0)
+FOVCircleCorner.Parent = FOVCircleFrame
+
+local FOVCircleStroke = Instance.new("UIStroke")
+FOVCircleStroke.Color = Color3.fromRGB(255, 255, 255)
+FOVCircleStroke.Transparency = 0.45
+FOVCircleStroke.Thickness = 1.5
+FOVCircleStroke.Parent = FOVCircleFrame
+
 -- Runtime Loops
 local SafeTriggered = false
 local LastStatusUpdate = 0
@@ -2402,6 +2434,20 @@ RunService:BindToRenderStep("ArgusBountyCamlock", Enum.RenderPriority.Camera.Val
 	else
 		SilentTarget = nil
 		SilentTargetPart = nil
+	end
+
+	-- Update FOV Circle
+	if Config.ShowFOVCircle and Config.SilentAimAssist and cam then
+		local aimOrigin = (UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter)
+			and (cam.ViewportSize / 2)
+			or UserInputService:GetMouseLocation()
+		local r = tonumber(Config.AssistFOV) or 260
+		FOVCircleFrame.Visible = true
+		FOVCircleFrame.Size = UDim2.fromOffset(r * 2, r * 2)
+		FOVCircleFrame.Position = UDim2.fromOffset(aimOrigin.X, aimOrigin.Y)
+		FOVCircleStroke.Color = SilentTarget and Color3.fromRGB(63, 195, 132) or Color3.fromRGB(255, 255, 255)
+	else
+		FOVCircleFrame.Visible = false
 	end
 
 	-- Update Target Status label + Corner HUD (throttled)
