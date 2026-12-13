@@ -2396,11 +2396,18 @@ local function ApplySilentAimStep(isSkillCast)
 		end
 	end
 
-	-- Align camera if hookmetamethod is unavailable on this executor
+	-- Align camera & mouse cursor if hookmetamethod is unavailable on this executor
 	if not SilentAimHooked then
 		local goal = CFrame.lookAt(cam.CFrame.Position, predicted)
 		local strength = isSkillCast and 1 or math.clamp(tonumber(Config.AssistStrength) or 0.55, 0.15, 1)
 		cam.CFrame = strength >= 1 and goal or cam.CFrame:Lerp(goal, strength)
+
+		if UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter and type(mousemoveabs) == "function" then
+			local sp, onScreen = cam:WorldToViewportPoint(predicted)
+			if onScreen and sp.Z > 0 then
+				pcall(mousemoveabs, math.floor(sp.X), math.floor(sp.Y))
+			end
+		end
 	end
 end
 
@@ -2469,6 +2476,12 @@ if type(hookmetamethod) == "function" and type(checkcaller) == "function" and Lo
 					end
 					local vel = SilentTargetPart.AssemblyLinearVelocity or SilentTargetPart.Velocity or Vector3.zero
 					local predicted = SilentTargetPart.Position + (vel * (tonumber(Config.Prediction) or 0))
+					local cam = Workspace.CurrentCamera
+					local origin = cam and cam.CFrame.Position or predicted - Vector3.new(0, 0, 1)
+					local dir = (predicted - origin)
+					if dir.Magnitude > 0.01 then
+						return CFrame.lookAt(predicted, predicted + dir.Unit)
+					end
 					return CFrame.new(predicted)
 				end
 			end
