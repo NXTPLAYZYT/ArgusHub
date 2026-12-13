@@ -1302,6 +1302,7 @@ local Config = {
 	AimPart = "HumanoidRootPart",
 	TeamCheck = true,
 	SkipAllies = true,
+	SkipFriends = true,
 	SkipForceField = true,
 	OnlyPvPReady = true,
 	InCombatOnly = false,
@@ -1579,7 +1580,8 @@ local function IsPlayerInCombat(plr, char)
 	return false
 end
 
-local AlliedNamesCache = {}
+local AlliedTexts = {}
+local FriendCache = {}
 local LastAllyScan = 0
 
 local function RefreshAllyCache()
@@ -1587,31 +1589,47 @@ local function RefreshAllyCache()
 		return
 	end
 	LastAllyScan = os.clock()
-	table.clear(AlliedNamesCache)
+	table.clear(AlliedTexts)
 
 	local pg = LocalPlayer:FindFirstChild("PlayerGui")
 	local main = pg and pg:FindFirstChild("Main")
 	local alliesGui = main and main:FindFirstChild("Allies")
-	local container = alliesGui and (alliesGui:FindFirstChild("Container") or alliesGui)
-	local list = container and (container:FindFirstChild("List") or container:FindFirstChildOfClass("ScrollingFrame"))
-	if list then
-		for _, child in ipairs(list:GetChildren()) do
-			if child:IsA("Frame") or child:IsA("ImageLabel") or child:IsA("TextButton") then
-				AlliedNamesCache[child.Name:lower()] = true
-				for _, desc in ipairs(child:GetDescendants()) do
-					if desc:IsA("TextLabel") and desc.Text ~= "" then
-						AlliedNamesCache[desc.Text:lower()] = true
-					end
-				end
+	if alliesGui then
+		for _, desc in ipairs(alliesGui:GetDescendants()) do
+			if desc:IsA("TextLabel") and desc.Text ~= "" then
+				table.insert(AlliedTexts, desc.Text:lower())
+			elseif (desc:IsA("Frame") or desc:IsA("TextButton")) and desc.Name ~= "" then
+				table.insert(AlliedTexts, desc.Name:lower())
 			end
 		end
 	end
 end
 
+local function IsRobloxFriend(plr)
+	local uid = plr.UserId
+	if FriendCache[uid] ~= nil then
+		return FriendCache[uid]
+	end
+	FriendCache[uid] = false
+	task.spawn(function()
+		local ok, res = pcall(function()
+			return LocalPlayer:IsFriendsWith(uid)
+		end)
+		if ok then
+			FriendCache[uid] = (res == true)
+		end
+	end)
+	return false
+end
+
 local function IsPlayerAllied(plr)
 	RefreshAllyCache()
-	if AlliedNamesCache[plr.Name:lower()] or AlliedNamesCache[plr.DisplayName:lower()] then
-		return true
+	local nLower = plr.Name:lower()
+	local dLower = plr.DisplayName:lower()
+	for _, txt in ipairs(AlliedTexts) do
+		if txt:find(nLower, 1, true) or txt:find(dLower, 1, true) then
+			return true
+		end
 	end
 	local myData = LocalPlayer:FindFirstChild("Data")
 	local tData = plr:FindFirstChild("Data")
@@ -1631,6 +1649,9 @@ local function IsValidTarget(plr)
 		return false
 	end
 	if Config.SkipAllies and IsPlayerAllied(plr) then
+		return false
+	end
+	if Config.SkipFriends and IsRobloxFriend(plr) then
 		return false
 	end
 	local char, hrp = GetCharacter(plr)
@@ -1959,6 +1980,15 @@ LeftSec:AddToggle({
 	Default = true,
 	Callback = function(v)
 		Config.SkipAllies = v
+	end,
+})
+
+LeftSec:AddToggle({
+	Title = "Skip Roblox Friends",
+	Flag = "SkipFriends",
+	Default = true,
+	Callback = function(v)
+		Config.SkipFriends = v
 	end,
 })
 
@@ -2739,6 +2769,14 @@ task.spawn(function()
 						pcall(function()
 							tool:Activate()
 						end)
+						if type(mouse1click) == "function" then
+							pcall(mouse1click)
+						else
+							pcall(function()
+								VirtualUser:CaptureController()
+								VirtualUser:ClickButton1(Vector2.new())
+							end)
+						end
 					end
 				end
 			end
