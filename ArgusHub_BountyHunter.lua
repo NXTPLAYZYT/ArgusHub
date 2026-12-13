@@ -2292,6 +2292,9 @@ local function GetBestAssistTarget(cam)
 end
 
 local function ApplySilentAimStep()
+	if SilentAimHooked then
+		return
+	end
 	local cam = Workspace.CurrentCamera
 	if not cam then
 		return
@@ -2328,6 +2331,34 @@ end))
 
 local LockedTarget = nil
 local SilentTarget = nil
+local SilentTargetPart = nil
+local LocalMouse = nil
+pcall(function()
+	LocalMouse = LocalPlayer:GetMouse()
+end)
+
+local OriginalIndex = nil
+local SilentAimHooked = false
+if type(hookmetamethod) == "function" and type(checkcaller) == "function" and LocalMouse then
+	pcall(function()
+		OriginalIndex = hookmetamethod(game, "__index", function(self, key)
+			if Alive and Config.SilentAimAssist and not checkcaller() and self == LocalMouse then
+				if (key == "Hit" or key == "Target") and SilentTargetPart and SilentTargetPart.Parent then
+					if key == "Target" then
+						return SilentTargetPart
+					end
+					local vel = SilentTargetPart.AssemblyLinearVelocity or SilentTargetPart.Velocity or Vector3.zero
+					local predicted = SilentTargetPart.Position + (vel * (tonumber(Config.Prediction) or 0))
+					return CFrame.new(predicted)
+				end
+			end
+			return OriginalIndex(self, key)
+		end)
+		if OriginalIndex then
+			SilentAimHooked = true
+		end
+	end)
+end
 
 pcall(function()
 	RunService:UnbindFromRenderStep("ArgusBountyCamlock")
@@ -2352,8 +2383,10 @@ RunService:BindToRenderStep("ArgusBountyCamlock", Enum.RenderPriority.Camera.Val
 	if Config.SilentAimAssist and cam then
 		local pick = GetBestAssistTarget(cam)
 		SilentTarget = pick and pick.plr or nil
+		SilentTargetPart = pick and pick.part or nil
 	else
 		SilentTarget = nil
+		SilentTargetPart = nil
 	end
 
 	-- Update Target Status label + Corner HUD (throttled)
@@ -2417,7 +2450,7 @@ RunService:BindToRenderStep("ArgusBountyCamlock", Enum.RenderPriority.Camera.Val
 				cam.CFrame = cam.CFrame:Lerp(goal, 1 - smooth)
 			end
 		end
-	elseif Config.SilentAimAssist and os.clock() <= AssistUntil then
+	elseif not SilentAimHooked and Config.SilentAimAssist and os.clock() <= AssistUntil then
 		local cam = Workspace.CurrentCamera
 		if cam then
 			local pick = GetBestAssistTarget(cam)
