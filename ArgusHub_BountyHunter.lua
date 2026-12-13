@@ -1304,7 +1304,9 @@ local Config = {
 	SkipForceField = true,
 	OnlyPvPReady = true,
 	InCombatOnly = false,
-	MaxDistance = 1500,
+	SkipLowLevel = true,
+	MinTargetLevel = 0,
+	MaxDistance = 800,
 	Prediction = 0.14,
 	Smoothness = 0.05,
 	CamlockShiftLock = true,
@@ -1502,7 +1504,36 @@ local function TweenTo(targetCFrame, speedOverride, stopCondition)
 	return finished
 end
 
-local function IsPlayerInSafeZone(plr, char)
+local KnownSafeZones = {
+	{ pos = Vector3.new(-380, 74, 290), radius = 145 },    -- Sea 2 Cafe
+	{ pos = Vector3.new(-12548, 337, -7481), radius = 175 }, -- Sea 3 Mansion
+	{ pos = Vector3.new(-5075, 315, -3150), radius = 220 },  -- Sea 3 Castle on the Sea
+	{ pos = Vector3.new(-16547, 61, -173), radius = 120 },   -- Sea 3 Tiki Outpost
+}
+
+local function IsPointInSafeZone(pos)
+	local origin = Workspace:FindFirstChild("_WorldOrigin")
+	local zones = origin and origin:FindFirstChild("SafeZones")
+	if zones then
+		for _, part in ipairs(zones:GetChildren()) do
+			if part:IsA("BasePart") then
+				local rel = part.CFrame:PointToObjectSpace(pos)
+				local half = part.Size * 0.5
+				if math.abs(rel.X) <= half.X + 4 and math.abs(rel.Y) <= half.Y + 8 and math.abs(rel.Z) <= half.Z + 4 then
+					return true
+				end
+			end
+		end
+	end
+	for _, z in ipairs(KnownSafeZones) do
+		if (pos - z.pos).Magnitude <= z.radius then
+			return true
+		end
+	end
+	return false
+end
+
+local function IsPlayerInSafeZone(plr, char, hrp)
 	if char:FindFirstChildOfClass("ForceField") then
 		return true
 	end
@@ -1511,6 +1542,9 @@ local function IsPlayerInSafeZone(plr, char)
 	end
 	local safeTag = char:FindFirstChild("SafeZone") or plr:FindFirstChild("SafeZone")
 	if safeTag and ((safeTag:IsA("BoolValue") and safeTag.Value) or not safeTag:IsA("BoolValue")) then
+		return true
+	end
+	if hrp and IsPointInSafeZone(hrp.Position) then
 		return true
 	end
 	return false
@@ -1554,7 +1588,7 @@ local function IsValidTarget(plr)
 	if not char or not hrp or not myHrp then
 		return false
 	end
-	if (Config.SkipForceField or Config.OnlyPvPReady) and IsPlayerInSafeZone(plr, char) then
+	if (Config.SkipForceField or Config.OnlyPvPReady) and IsPlayerInSafeZone(plr, char, hrp) then
 		return false
 	end
 	if Config.OnlyPvPReady and IsPlayerPvPDisabled(plr, char) then
@@ -1562,6 +1596,16 @@ local function IsValidTarget(plr)
 	end
 	if Config.InCombatOnly and not IsPlayerInCombat(plr, char) then
 		return false
+	end
+	local tLvl = GetLevel(plr)
+	if Config.MinTargetLevel > 0 and tLvl > 0 and tLvl < Config.MinTargetLevel then
+		return false
+	end
+	if Config.SkipLowLevel and tLvl > 0 then
+		local myLvl = GetLevel(LocalPlayer)
+		if myLvl > 0 and (myLvl - tLvl) > 500 then
+			return false
+		end
 	end
 	local dist = (myHrp.Position - hrp.Position).Magnitude
 	if dist > Config.MaxDistance then
@@ -1878,13 +1922,35 @@ LeftSec:AddToggle({
 	end,
 })
 
+LeftSec:AddToggle({
+	Title = "Skip Low Level Players",
+	Flag = "SkipLowLevel",
+	Default = true,
+	Callback = function(v)
+		Config.SkipLowLevel = v
+	end,
+})
+
 LeftSec:AddSlider({
-	Title = "Max Distance",
+	Title = "Min Target Level",
+	Flag = "MinTargetLevel",
+	Default = 0,
+	Min = 0,
+	Max = 2800,
+	Step = 50,
+	Callback = function(v)
+		Config.MinTargetLevel = v
+	end,
+})
+
+LeftSec:AddSlider({
+	Title = "Camlock Range",
 	Flag = "MaxDistance",
-	Default = 1500,
-	Min = 150,
+	Default = 800,
+	Min = 50,
 	Max = 3000,
 	Step = 50,
+	Suffix = "m",
 	Callback = function(v)
 		Config.MaxDistance = v
 	end,
