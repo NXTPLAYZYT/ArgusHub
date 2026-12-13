@@ -2341,42 +2341,18 @@ local function GetBestAssistTarget(cam)
 	return best
 end
 
-local function ApplySilentAimStep(isSkillCast)
+local function ApplySilentAimStep()
 	local cam = Workspace.CurrentCamera
 	if not cam then
 		return
 	end
 	local pick = GetBestAssistTarget(cam)
-	if not pick or not pick.part then
-		return
-	end
-
-	local vel = pick.part.AssemblyLinearVelocity or pick.part.Velocity or Vector3.zero
-	local predicted = pick.part.Position + (vel * (tonumber(Config.Prediction) or 0))
-
-	-- Face character horizontally toward target for directional melee/sword/fruit skills
-	if isSkillCast then
-		local _, myHrp = GetCharacter(LocalPlayer)
-		if myHrp then
-			local flatTarget = Vector3.new(predicted.X, myHrp.Position.Y, predicted.Z)
-			if (flatTarget - myHrp.Position).Magnitude > 0.5 then
-				myHrp.CFrame = CFrame.lookAt(myHrp.Position, flatTarget)
-			end
-		end
-	end
-
-	-- Align camera & mouse cursor if hookmetamethod is unavailable on this executor
-	if not SilentAimHooked then
+	if pick and pick.part then
+		local vel = pick.part.AssemblyLinearVelocity or pick.part.Velocity or Vector3.zero
+		local predicted = pick.part.Position + (vel * (tonumber(Config.Prediction) or 0))
 		local goal = CFrame.lookAt(cam.CFrame.Position, predicted)
-		local strength = isSkillCast and 1 or math.clamp(tonumber(Config.AssistStrength) or 0.55, 0.15, 1)
-		cam.CFrame = strength >= 1 and goal or cam.CFrame:Lerp(goal, strength)
-
-		if UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter and type(mousemoveabs) == "function" then
-			local sp, onScreen = cam:WorldToViewportPoint(predicted)
-			if onScreen and sp.Z > 0 then
-				pcall(mousemoveabs, math.floor(sp.X), math.floor(sp.Y))
-			end
-		end
+		local strength = math.clamp(tonumber(Config.AssistStrength) or 0.55, 0.15, 1)
+		cam.CFrame = cam.CFrame:Lerp(goal, strength)
 	end
 end
 
@@ -2384,10 +2360,9 @@ table.insert(Connections, UserInputService.InputBegan:Connect(function(input)
 	if not Alive or not Config.SilentAimAssist or UserInputService:GetFocusedTextBox() then
 		return
 	end
-	local isSkill = AssistKeys[input.KeyCode] == true
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or isSkill then
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or AssistKeys[input.KeyCode] then
 		AssistUntil = os.clock() + 0.35
-		ApplySilentAimStep(isSkill)
+		ApplySilentAimStep()
 	end
 end))
 
@@ -2397,46 +2372,13 @@ table.insert(Connections, UserInputService.InputEnded:Connect(function(input)
 	end
 	if AssistKeys[input.KeyCode] then
 		AssistUntil = os.clock() + 0.25
-		ApplySilentAimStep(true)
+		ApplySilentAimStep()
 	end
 end))
 
 local LockedTarget = nil
 local SilentTarget = nil
 local SilentTargetPart = nil
-local LocalMouse = nil
-pcall(function()
-	LocalMouse = LocalPlayer:GetMouse()
-end)
-
-local OriginalIndex = nil
-local SilentAimHooked = false
-if type(hookmetamethod) == "function" and type(checkcaller) == "function" and LocalMouse then
-	pcall(function()
-		OriginalIndex = hookmetamethod(game, "__index", function(self, key)
-			if Alive and Config.SilentAimAssist and not checkcaller() and self == LocalMouse then
-				if (key == "Hit" or key == "Target") and SilentTargetPart and SilentTargetPart.Parent then
-					if key == "Target" then
-						return SilentTargetPart
-					end
-					local vel = SilentTargetPart.AssemblyLinearVelocity or SilentTargetPart.Velocity or Vector3.zero
-					local predicted = SilentTargetPart.Position + (vel * (tonumber(Config.Prediction) or 0))
-					local cam = Workspace.CurrentCamera
-					local origin = cam and cam.CFrame.Position or predicted - Vector3.new(0, 0, 1)
-					local dir = (predicted - origin)
-					if dir.Magnitude > 0.01 then
-						return CFrame.lookAt(predicted, predicted + dir.Unit)
-					end
-					return CFrame.new(predicted)
-				end
-			end
-			return OriginalIndex(self, key)
-		end)
-		if OriginalIndex then
-			SilentAimHooked = true
-		end
-	end)
-end
 
 pcall(function()
 	RunService:UnbindFromRenderStep("ArgusBountyCamlock")
@@ -2543,7 +2485,7 @@ RunService:BindToRenderStep("ArgusBountyCamlock", Enum.RenderPriority.Camera.Val
 				cam.CFrame = cam.CFrame:Lerp(goal, 1 - smooth)
 			end
 		end
-	elseif not SilentAimHooked and Config.SilentAimAssist and SilentTargetPart and os.clock() <= AssistUntil then
+	elseif Config.SilentAimAssist and SilentTargetPart and os.clock() <= AssistUntil then
 		local cam = Workspace.CurrentCamera
 		if cam then
 			local pick = GetBestAssistTarget(cam)
