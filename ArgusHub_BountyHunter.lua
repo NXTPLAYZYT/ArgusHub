@@ -1320,6 +1320,8 @@ local Config = {
 
 	AutoChase = false,
 	ChaseSpeed = 240,
+	KeyTPToTarget = false,
+	KeyTPMode = "Fast Tween (Safer)",
 	AutoSkill = false,
 	SkillDelayMs = 220,
 	AutoBuso = false,
@@ -2029,6 +2031,25 @@ CombatLeft:AddSlider({
 })
 
 CombatLeft:AddToggle({
+	Title = "R-Key TP to Target",
+	Flag = "KeyTPToTarget",
+	Default = false,
+	Callback = function(v)
+		Config.KeyTPToTarget = v
+	end,
+})
+
+CombatLeft:AddDropdown({
+	Title = "R-TP Mode",
+	Flag = "KeyTPMode",
+	Default = "Fast Tween (Safer)",
+	Options = { "Fast Tween (Safer)", "Instant CFrame (Risky)" },
+	Callback = function(v)
+		Config.KeyTPMode = v
+	end,
+})
+
+CombatLeft:AddToggle({
 	Title = "Auto Skill Combo (Z/X/C/V)",
 	Flag = "AutoSkill",
 	Default = false,
@@ -2373,7 +2394,31 @@ local function ApplySilentAimStep(isSkillCast)
 end
 
 table.insert(Connections, UserInputService.InputBegan:Connect(function(input)
-	if not Alive or not Config.SilentAimAssist or UserInputService:GetFocusedTextBox() then
+	if not Alive or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	if Config.KeyTPToTarget and input.KeyCode == Enum.KeyCode.R then
+		local tpPlr = (Config.Camlock and CurrentTarget) or SilentTarget or CurrentTarget
+		if tpPlr then
+			local _, tHrp = GetCharacter(tpPlr)
+			local _, myHrp = GetCharacter(LocalPlayer)
+			if tHrp and myHrp then
+				local dest = CFrame.new(tHrp.Position + Vector3.new(0, 4, 4))
+				if Config.KeyTPMode == "Instant CFrame (Risky)" then
+					StopTween()
+					myHrp.CFrame = dest
+				else
+					task.spawn(function()
+						TweenTo(dest, 320, function()
+							return not Alive or not Config.KeyTPToTarget
+						end)
+						ClearBodyVelocity()
+					end)
+				end
+			end
+		end
+	end
+	if not Config.SilentAimAssist then
 		return
 	end
 	local isSkill = AssistKeys[input.KeyCode] == true
