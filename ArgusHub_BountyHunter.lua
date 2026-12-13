@@ -1807,6 +1807,11 @@ LeftSec:AddToggle({
 	Keybind = Enum.KeyCode.Q,
 	Callback = function(v)
 		Config.Camlock = v
+		if not v and Config.CamlockShiftLock then
+			pcall(function()
+				UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+			end)
+		end
 		local tName = CurrentTarget and CurrentTarget.DisplayName or "None"
 		Window:Notify({
 			Title = "Argus Hub • Camlock",
