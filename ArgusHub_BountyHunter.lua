@@ -1247,6 +1247,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local TeleportService = game:GetService("TeleportService")
+local GuiService = game:GetService("GuiService")
 local HttpService = game:GetService("HttpService")
 local VirtualUser = game:GetService("VirtualUser")
 local VirtualInputManager = game:GetService("VirtualInputManager")
@@ -1325,6 +1326,7 @@ local Config = {
 	SafeMode = false,
 	SafeHP = 30,
 	AntiAFK = false,
+	AutoRejoin = false,
 }
 
 local function GetCharacter(plr)
@@ -1743,6 +1745,20 @@ local function PressSkillKey(keyName)
 	end)
 end
 
+-- Auto Rejoin on Disconnect / Error prompt
+table.insert(Connections, GuiService.ErrorMessageChanged:Connect(function(msg)
+	if not Alive or not Config.AutoRejoin or type(msg) ~= "string" or msg == "" then
+		return
+	end
+	task.delay(2, function()
+		if Alive and Config.AutoRejoin then
+			pcall(function()
+				TeleportService:Teleport(game.PlaceId, LocalPlayer)
+			end)
+		end
+	end)
+end))
+
 -- Anti-AFK
 table.insert(Connections, LocalPlayer.Idled:Connect(function()
 	if Config.AntiAFK and Alive then
@@ -2065,6 +2081,15 @@ CombatRight:AddToggle({
 	Default = false,
 	Callback = function(v)
 		Config.AntiAFK = v
+	end,
+})
+
+CombatRight:AddToggle({
+	Title = "Auto Rejoin on Disconnect",
+	Flag = "AutoRejoin",
+	Default = false,
+	Callback = function(v)
+		Config.AutoRejoin = v
 	end,
 })
 
