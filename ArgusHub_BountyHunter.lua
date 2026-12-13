@@ -1313,7 +1313,7 @@ local Config = {
 
 	SilentAimAssist = true,
 	ShowFOVCircle = true,
-	AssistFOV = 260,
+	AssistFOV = 110,
 	AssistRange = 800,
 	AssistStrength = 0.55,
 
@@ -2059,7 +2059,7 @@ RightSec:AddToggle({
 RightSec:AddSlider({
 	Title = "Assist FOV",
 	Flag = "AssistFOV",
-	Default = 260,
+	Default = 110,
 	Min = 0,
 	Max = 600,
 	Step = 10,
