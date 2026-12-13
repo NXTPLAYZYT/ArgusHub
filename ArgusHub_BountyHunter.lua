@@ -1324,6 +1324,8 @@ local Config = {
 
 	AutoChase = false,
 	ChaseSpeed = 240,
+	AutoM1 = false,
+	M1DelayMs = 180,
 	AutoSkill = false,
 	SkillDelayMs = 220,
 	AutoBuso = false,
@@ -2129,6 +2131,28 @@ CombatLeft:AddSlider({
 })
 
 CombatLeft:AddToggle({
+	Title = "Auto M1 (Sword & Melee)",
+	Flag = "AutoM1",
+	Default = false,
+	Callback = function(v)
+		Config.AutoM1 = v
+	end,
+})
+
+CombatLeft:AddSlider({
+	Title = "M1 Delay",
+	Flag = "M1DelayMs",
+	Default = 180,
+	Min = 90,
+	Max = 450,
+	Step = 10,
+	Suffix = "ms",
+	Callback = function(v)
+		Config.M1DelayMs = v
+	end,
+})
+
+CombatLeft:AddToggle({
 	Title = "Auto Skill Combo (Z/X/C/V)",
 	Flag = "AutoSkill",
 	Default = false,
@@ -2641,6 +2665,31 @@ task.spawn(function()
 			ClearBodyVelocity()
 		end
 		task.wait(0.15)
+	end
+end)
+
+-- Auto M1 loop (Sword & Melee only, when target is in range)
+task.spawn(function()
+	while Alive do
+		if Config.AutoM1 then
+			local char, myHrp = GetCharacter(LocalPlayer)
+			local targetPlr = (Config.Camlock and CurrentTarget) or SilentTarget or CurrentTarget
+			if char and myHrp and targetPlr then
+				local _, tHrp = GetCharacter(targetPlr)
+				local tool = char:FindFirstChildOfClass("Tool")
+				if tHrp and tool and (myHrp.Position - tHrp.Position).Magnitude <= 45 then
+					if tool.ToolTip == "Sword" or tool.ToolTip == "Melee" or tool.Name == "Combat" then
+						pcall(function()
+							tool:Activate()
+						end)
+					end
+				end
+			end
+			local jitter = math.random(-15, 25)
+			task.wait(math.max((tonumber(Config.M1DelayMs) or 180) + jitter, 80) / 1000)
+		else
+			task.wait(0.15)
+		end
 	end
 end)
 
