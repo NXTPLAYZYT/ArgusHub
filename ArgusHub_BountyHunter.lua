@@ -1594,17 +1594,19 @@ local function RefreshAllyCache()
 
 	local pg = LocalPlayer:FindFirstChild("PlayerGui")
 	local main = pg and pg:FindFirstChild("Main")
-	local alliesGui = main and main:FindFirstChild("Allies")
+	local alliesGui = (main and main:FindFirstChild("Allies")) or (pg and pg:FindFirstChild("Allies", true))
 	if alliesGui then
 		for _, btn in ipairs(alliesGui:GetDescendants()) do
 			if (btn:IsA("TextButton") or btn:IsA("TextLabel")) and btn.Text ~= "" then
 				local bText = btn.Text:lower()
 				if bText:find("unally", 1, true) or bText == "allied" or bText:find("remove", 1, true) then
+					table.insert(AlliedTexts, bText)
+					table.insert(AlliedTexts, btn.Name:lower())
 					local row = btn.Parent
-					if row then
+					if row and not row:IsA("ScrollingFrame") then
 						table.insert(AlliedTexts, row.Name:lower())
 						for _, d in ipairs(row:GetDescendants()) do
-							if d:IsA("TextLabel") and d.Text ~= "" and d ~= btn then
+							if (d:IsA("TextLabel") or d:IsA("TextButton")) and d.Text ~= "" then
 								table.insert(AlliedTexts, d.Text:lower())
 							end
 						end
