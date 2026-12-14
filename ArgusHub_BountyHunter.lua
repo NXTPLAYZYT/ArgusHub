@@ -2589,8 +2589,10 @@ table.insert(Connections, UserInputService.InputEnded:Connect(function(input)
 end))
 
 local LockedTarget = nil
+local LockedPart = nil
 local SilentTarget = nil
 local SilentTargetPart = nil
+local LastTargetScan = 0
 
 pcall(function()
 	RunService:UnbindFromRenderStep("ArgusBountyCamlock")
@@ -2601,28 +2603,43 @@ RunService:BindToRenderStep("ArgusBountyCamlock", Enum.RenderPriority.Last.Value
 		return
 	end
 
-	if Config.Camlock then
-		if not LockedTarget or not IsValidTarget(LockedTarget) then
-			LockedTarget = GetBestTarget()
-		end
-		CurrentTarget = LockedTarget
-	else
-		LockedTarget = nil
-		CurrentTarget = GetBestTarget()
-	end
-
 	local cam = Workspace.CurrentCamera
-	if Config.SilentAimAssist and cam and (tonumber(Config.AssistFOV) or 0) > 0 then
-		local pick = GetBestAssistTarget(cam)
-		SilentTarget = pick and pick.plr or nil
-		SilentTargetPart = pick and pick.part or nil
-	else
-		SilentTarget = nil
-		SilentTargetPart = nil
-		AssistUntil = 0
+	local now = os.clock()
+
+	-- Scan targets & SafeZones at 10 Hz (never scan every frame)
+	if now - LastTargetScan >= 0.1 then
+		LastTargetScan = now
+
+		if Config.Camlock then
+			if not LockedTarget or not IsValidTarget(LockedTarget) then
+				LockedTarget = GetBestTarget()
+			end
+			CurrentTarget = LockedTarget
+		else
+			LockedTarget = nil
+			CurrentTarget = GetBestTarget()
+		end
+
+		if CurrentTarget and CurrentTarget.Character then
+			LockedPart = CurrentTarget.Character:FindFirstChild(Config.AimPart)
+				or CurrentTarget.Character:FindFirstChild("HumanoidRootPart")
+				or CurrentTarget.Character:FindFirstChild("Head")
+		else
+			LockedPart = nil
+		end
+
+		if Config.SilentAimAssist and cam and (tonumber(Config.AssistFOV) or 0) > 0 then
+			local pick = GetBestAssistTarget(cam)
+			SilentTarget = pick and pick.plr or nil
+			SilentTargetPart = pick and pick.part or nil
+		else
+			SilentTarget = nil
+			SilentTargetPart = nil
+			AssistUntil = 0
+		end
 	end
 
-	-- Update FOV Circle
+	-- Update FOV Circle (O(1) per frame)
 	local r = tonumber(Config.AssistFOV) or 0
 	if Config.ShowFOVCircle and Config.SilentAimAssist and cam and r > 0 then
 		local aimOrigin = (UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter)
@@ -2637,8 +2654,8 @@ RunService:BindToRenderStep("ArgusBountyCamlock", Enum.RenderPriority.Last.Value
 	end
 
 	-- Update Target Status label + Corner HUD (throttled)
-	if os.clock() - LastStatusUpdate >= 0.2 then
-		LastStatusUpdate = os.clock()
+	if now - LastStatusUpdate >= 0.25 then
+		LastStatusUpdate = now
 		local displayTarget = Config.Camlock and CurrentTarget or (Config.SilentAimAssist and SilentTarget or CurrentTarget)
 		local anyActive = Config.Camlock or (Config.SilentAimAssist and SilentTarget ~= nil)
 		CamHudDot.BackgroundColor3 = anyActive and Color3.fromRGB(63, 195, 132) or (Config.SilentAimAssist and Color3.fromRGB(250, 250, 252) or Color3.fromRGB(140, 144, 152))
@@ -2681,39 +2698,24 @@ RunService:BindToRenderStep("ArgusBountyCamlock", Enum.RenderPriority.Last.Value
 		SafeTriggered = false
 	end
 
-	-- Camlock
-	if Config.Camlock and CurrentTarget then
-		local char = CurrentTarget.Character
-		local cam = Workspace.CurrentCamera
-		if char and cam then
-			if Config.CamlockShiftLock and not Window.Popup then
-				pcall(function()
-					UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-				end)
-			end
-			local part = char:FindFirstChild(Config.AimPart)
-				or char:FindFirstChild("HumanoidRootPart")
-				or char:FindFirstChild("Head")
-			if part then
-				local vel = part.AssemblyLinearVelocity or part.Velocity or Vector3.zero
-				local predicted = part.Position + (vel * (tonumber(Config.Prediction) or 0))
-				local goal = CFrame.lookAt(cam.CFrame.Position, predicted)
-				local smooth = math.clamp(tonumber(Config.Smoothness) or 0.05, 0, 0.95)
-				cam.CFrame = smooth <= 0 and goal or cam.CFrame:Lerp(goal, 1 - smooth)
-			end
+	-- Camlock (pure O(1) math per frame)
+	if Config.Camlock and LockedPart and LockedPart.Parent and cam then
+		if Config.CamlockShiftLock and not Window.Popup then
+			pcall(function()
+				UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+			end)
 		end
-	elseif Config.SilentAimAssist and SilentTargetPart and os.clock() <= AssistUntil then
-		local cam = Workspace.CurrentCamera
-		if cam then
-			local pick = GetBestAssistTarget(cam)
-			if pick and pick.part then
-				local vel = pick.part.AssemblyLinearVelocity or pick.part.Velocity or Vector3.zero
-				local predicted = pick.part.Position + (vel * (tonumber(Config.Prediction) or 0))
-				local goal = CFrame.lookAt(cam.CFrame.Position, predicted)
-				local strength = math.clamp(tonumber(Config.AssistStrength) or 0.55, 0.15, 1)
-				cam.CFrame = cam.CFrame:Lerp(goal, strength)
-			end
-		end
+		local vel = LockedPart.AssemblyLinearVelocity or LockedPart.Velocity or Vector3.zero
+		local predicted = LockedPart.Position + (vel * (tonumber(Config.Prediction) or 0))
+		local goal = CFrame.lookAt(cam.CFrame.Position, predicted)
+		local smooth = math.clamp(tonumber(Config.Smoothness) or 0.05, 0, 0.95)
+		cam.CFrame = smooth <= 0 and goal or cam.CFrame:Lerp(goal, 1 - smooth)
+	elseif Config.SilentAimAssist and SilentTargetPart and SilentTargetPart.Parent and now <= AssistUntil and cam then
+		local vel = SilentTargetPart.AssemblyLinearVelocity or SilentTargetPart.Velocity or Vector3.zero
+		local predicted = SilentTargetPart.Position + (vel * (tonumber(Config.Prediction) or 0))
+		local goal = CFrame.lookAt(cam.CFrame.Position, predicted)
+		local strength = math.clamp(tonumber(Config.AssistStrength) or 0.55, 0.15, 1)
+		cam.CFrame = cam.CFrame:Lerp(goal, strength)
 	end
 end)
 
