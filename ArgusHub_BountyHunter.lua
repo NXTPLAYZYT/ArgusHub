@@ -756,7 +756,7 @@ function Library:CreateWindow(config)
                                 if input.KeyCode~=Enum.KeyCode.Escape then control:SetKeybind(inputBinding(input)) elseif keyLabel and keyLabel.Parent then keyLabel.Text=control.Keybind.Name end
                                 task.defer(function() if w._capturing==control then w._capturing=nil end end)
                             end
-                        elseif not processed and not UIS:GetFocusedTextBox() and not w._capturing and bindingMatches(input,control.Keybind) and control.Enabled then control:Set(control.KeyMode=="Hold" or not control.Value) end
+                        elseif not UIS:GetFocusedTextBox() and not w._capturing and bindingMatches(input,control.Keybind) and control.Enabled then control:Set(control.KeyMode=="Hold" or not control.Value) end
                     end)
                     control.KeyButton=gear
                 end
