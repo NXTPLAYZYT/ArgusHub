@@ -1303,7 +1303,7 @@ local Config = {
 	TeamCheck = true,
 	SkipAllies = true,
 	SkipFriends = false,
-	IgnoreList = "",
+	IgnorePlayers = {},
 	SkipForceField = true,
 	OnlyPvPReady = true,
 	InCombatOnly = false,
@@ -1653,20 +1653,35 @@ local function IsPlayerAllied(plr)
 	return false
 end
 
-local function IsPlayerIgnored(plr)
-	local raw = tostring(Config.IgnoreList or "")
-	if raw == "" then
-		return false
-	end
-	local nLower = plr.Name:lower()
-	local dLower = plr.DisplayName:lower()
-	for entry in raw:gmatch("[^,]+") do
-		local needle = entry:gsub("^%s*(.-)%s*$", "%1"):lower()
-		if needle ~= "" and (nLower:find(needle, 1, true) or dLower:find(needle, 1, true)) then
-			return true
+local IgnoreSet = {}
+
+local function RebuildIgnoreSet(list)
+	table.clear(IgnoreSet)
+	if type(list) == "table" then
+		for _, name in ipairs(list) do
+			if type(name) == "string" and name ~= "" and name ~= "No other players" then
+				IgnoreSet[name:lower()] = true
+			end
 		end
 	end
-	return false
+end
+
+local function GetServerPlayerNames()
+	local names = {}
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			table.insert(names, plr.Name)
+		end
+	end
+	table.sort(names)
+	if #names == 0 then
+		table.insert(names, "No other players")
+	end
+	return names
+end
+
+local function IsPlayerIgnored(plr)
+	return IgnoreSet[plr.Name:lower()] == true
 end
 
 local function IsValidTarget(plr)
@@ -2041,25 +2056,48 @@ LeftSec:AddToggle({
 	end,
 })
 
-LeftSec:AddTextbox({
-	Title = "Ignore Players (comma separated)",
-	Flag = "IgnoreList",
-	Default = "",
+local IgnoreDropdown = LeftSec:AddDropdown({
+	Title = "Ignore Players",
+	Flag = "IgnorePlayers",
+	Multi = true,
+	Default = {},
+	Options = GetServerPlayerNames(),
 	Callback = function(v)
-		Config.IgnoreList = v
+		Config.IgnorePlayers = v
+		RebuildIgnoreSet(v)
 	end,
 })
+
+table.insert(Connections, Players.PlayerAdded:Connect(function()
+	if Alive and IgnoreDropdown then
+		pcall(function()
+			IgnoreDropdown:SetOptions(GetServerPlayerNames())
+		end)
+	end
+end))
+
+table.insert(Connections, Players.PlayerRemoving:Connect(function(plr)
+	task.defer(function()
+		if Alive and IgnoreDropdown then
+			pcall(function()
+				IgnoreDropdown:SetOptions(GetServerPlayerNames())
+			end)
+		end
+	end)
+end))
 
 LeftSec:AddButton({
 	Title = "Ignore Current Target",
 	Callback = function()
 		local t = (Config.Camlock and CurrentTarget) or SilentTarget or CurrentTarget
 		if t then
-			local cur = tostring(Config.IgnoreList or "")
-			local nextVal = (cur == "") and t.Name or (cur .. ", " .. t.Name)
-			Config.IgnoreList = nextVal
-			if Window.Flags.IgnoreList then
-				Window.Flags.IgnoreList:Set(nextVal, true)
+			pcall(function()
+				IgnoreDropdown:SetOptions(GetServerPlayerNames())
+			end)
+			local cur = IgnoreDropdown:Get()
+			if not table.find(cur, t.Name) then
+				table.insert(cur, t.Name)
+				IgnoreDropdown:Set(cur)
 			end
 			if LockedTarget == t then
 				LockedTarget = nil
