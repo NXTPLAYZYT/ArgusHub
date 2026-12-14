@@ -1595,11 +1595,20 @@ local function RefreshAllyCache()
 	local main = pg and pg:FindFirstChild("Main")
 	local alliesGui = main and main:FindFirstChild("Allies")
 	if alliesGui then
-		for _, desc in ipairs(alliesGui:GetDescendants()) do
-			if desc:IsA("TextLabel") and desc.Text ~= "" then
-				table.insert(AlliedTexts, desc.Text:lower())
-			elseif (desc:IsA("Frame") or desc:IsA("TextButton")) and desc.Name ~= "" then
-				table.insert(AlliedTexts, desc.Name:lower())
+		for _, btn in ipairs(alliesGui:GetDescendants()) do
+			if (btn:IsA("TextButton") or btn:IsA("TextLabel")) and btn.Text ~= "" then
+				local bText = btn.Text:lower()
+				if bText:find("unally", 1, true) or bText == "allied" then
+					local row = btn.Parent
+					if row then
+						table.insert(AlliedTexts, row.Name:lower())
+						for _, d in ipairs(row:GetDescendants()) do
+							if d:IsA("TextLabel") and d.Text ~= "" and d ~= btn then
+								table.insert(AlliedTexts, d.Text:lower())
+							end
+						end
+					end
+				end
 			end
 		end
 	end
