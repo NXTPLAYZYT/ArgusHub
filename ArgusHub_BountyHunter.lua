@@ -1327,7 +1327,7 @@ local Config = {
 	AutoChase = false,
 	ChaseSpeed = 240,
 	AutoM1 = false,
-	M1DelayMs = 180,
+	M1DelayMs = 340,
 	AutoSkill = false,
 	SkillDelayMs = 220,
 	AutoBuso = false,
@@ -2254,11 +2254,11 @@ CombatLeft:AddToggle({
 })
 
 CombatLeft:AddSlider({
-	Title = "M1 Delay",
+	Title = "M1 Delay (Legit Safe)",
 	Flag = "M1DelayMs",
-	Default = 180,
-	Min = 90,
-	Max = 450,
+	Default = 340,
+	Min = 250,
+	Max = 650,
 	Step = 10,
 	Suffix = "ms",
 	Callback = function(v)
@@ -2788,20 +2788,19 @@ task.spawn(function()
 	end
 end)
 
--- Auto M1 loop (Sword & Melee only, when target is in range)
+-- Auto M1 loop (Legit human-paced Sword & Melee to avoid Suspicious Kill)
 task.spawn(function()
+	local swingCount = 0
 	while Alive do
-		if Config.AutoM1 then
+		if Config.AutoM1 and not SafeTriggered then
 			local char, myHrp = GetCharacter(LocalPlayer)
 			local targetPlr = (Config.Camlock and CurrentTarget) or SilentTarget or CurrentTarget
 			if char and myHrp and targetPlr then
 				local _, tHrp = GetCharacter(targetPlr)
 				local tool = char:FindFirstChildOfClass("Tool")
-				if tHrp and tool and (myHrp.Position - tHrp.Position).Magnitude <= 45 then
+				if tHrp and tool and (myHrp.Position - tHrp.Position).Magnitude <= 25 then
 					if tool.ToolTip == "Sword" or tool.ToolTip == "Melee" or tool.Name == "Combat" then
-						pcall(function()
-							tool:Activate()
-						end)
+						-- Single input only (never double-fire tool:Activate + mouse1click)
 						if type(mouse1click) == "function" then
 							pcall(mouse1click)
 						else
@@ -2810,13 +2809,17 @@ task.spawn(function()
 								VirtualUser:ClickButton1(Vector2.new())
 							end)
 						end
+						swingCount = swingCount + 1
 					end
 				end
 			end
-			local jitter = math.random(-15, 25)
-			task.wait(math.max((tonumber(Config.M1DelayMs) or 180) + jitter, 80) / 1000)
+			local base = math.max(tonumber(Config.M1DelayMs) or 340, 250)
+			local jitter = math.random(0, 90)
+			local comboPause = (swingCount > 0 and swingCount % 4 == 0) and math.random(350, 550) or 0
+			task.wait((base + jitter + comboPause) / 1000)
 		else
-			task.wait(0.15)
+			swingCount = 0
+			task.wait(0.2)
 		end
 	end
 end)
