@@ -1328,7 +1328,7 @@ local Config = {
 	AutoChase = false,
 	ChaseSpeed = 240,
 	AutoM1 = false,
-	M1DelayMs = 340,
+	M1DelayMs = 90,
 	AutoSkill = false,
 	SkillDelayMs = 220,
 	AutoBuso = false,
@@ -2343,11 +2343,11 @@ CombatLeft:AddToggle({
 })
 
 CombatLeft:AddSlider({
-	Title = "M1 Delay (Legit Safe)",
+	Title = "M1 Delay",
 	Flag = "M1DelayMs",
-	Default = 340,
-	Min = 250,
-	Max = 650,
+	Default = 90,
+	Min = 40,
+	Max = 350,
 	Step = 10,
 	Suffix = "ms",
 	Callback = function(v)
@@ -2877,9 +2877,8 @@ task.spawn(function()
 	end
 end)
 
--- Auto M1 loop (Legit human-paced Sword & Melee to avoid Suspicious Kill)
+-- Auto M1 loop (Fast Sword & Melee when target is in range)
 task.spawn(function()
-	local swingCount = 0
 	while Alive do
 		if Config.AutoM1 and not SafeTriggered then
 			local char, myHrp = GetCharacter(LocalPlayer)
@@ -2887,9 +2886,11 @@ task.spawn(function()
 			if char and myHrp and targetPlr then
 				local _, tHrp = GetCharacter(targetPlr)
 				local tool = char:FindFirstChildOfClass("Tool")
-				if tHrp and tool and (myHrp.Position - tHrp.Position).Magnitude <= 25 then
+				if tHrp and tool and (myHrp.Position - tHrp.Position).Magnitude <= 35 then
 					if tool.ToolTip == "Sword" or tool.ToolTip == "Melee" or tool.Name == "Combat" then
-						-- Single input only (never double-fire tool:Activate + mouse1click)
+						pcall(function()
+							tool:Activate()
+						end)
 						if type(mouse1click) == "function" then
 							pcall(mouse1click)
 						else
@@ -2898,17 +2899,13 @@ task.spawn(function()
 								VirtualUser:ClickButton1(Vector2.new())
 							end)
 						end
-						swingCount = swingCount + 1
 					end
 				end
 			end
-			local base = math.max(tonumber(Config.M1DelayMs) or 340, 250)
-			local jitter = math.random(0, 90)
-			local comboPause = (swingCount > 0 and swingCount % 4 == 0) and math.random(350, 550) or 0
-			task.wait((base + jitter + comboPause) / 1000)
+			local delayMs = math.max(tonumber(Config.M1DelayMs) or 90, 40)
+			task.wait((delayMs + math.random(0, 15)) / 1000)
 		else
-			swingCount = 0
-			task.wait(0.2)
+			task.wait(0.15)
 		end
 	end
 end)
