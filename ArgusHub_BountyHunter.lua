@@ -1302,7 +1302,7 @@ local Config = {
 	AimPart = "HumanoidRootPart",
 	TeamCheck = true,
 	SkipAllies = true,
-	SkipFriends = true,
+	SkipFriends = false,
 	SkipForceField = true,
 	OnlyPvPReady = true,
 	InCombatOnly = false,
@@ -1995,7 +1995,7 @@ LeftSec:AddToggle({
 LeftSec:AddToggle({
 	Title = "Skip Roblox Friends",
 	Flag = "SkipFriends",
-	Default = true,
+	Default = false,
 	Callback = function(v)
 		Config.SkipFriends = v
 	end,
