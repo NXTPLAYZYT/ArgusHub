@@ -1328,7 +1328,8 @@ local Config = {
 	AutoChase = false,
 	ChaseSpeed = 240,
 	AutoM1 = false,
-	M1DelayMs = 90,
+	M1DelayMs = 60,
+	M1Range = 80,
 	AutoSkill = false,
 	SkillDelayMs = 220,
 	AutoBuso = false,
@@ -2345,13 +2346,26 @@ CombatLeft:AddToggle({
 CombatLeft:AddSlider({
 	Title = "M1 Delay",
 	Flag = "M1DelayMs",
-	Default = 90,
-	Min = 40,
+	Default = 60,
+	Min = 20,
 	Max = 350,
 	Step = 10,
 	Suffix = "ms",
 	Callback = function(v)
 		Config.M1DelayMs = v
+	end,
+})
+
+CombatLeft:AddSlider({
+	Title = "M1 Range",
+	Flag = "M1Range",
+	Default = 80,
+	Min = 20,
+	Max = 200,
+	Step = 5,
+	Suffix = "m",
+	Callback = function(v)
+		Config.M1Range = v
 	end,
 })
 
@@ -2886,7 +2900,7 @@ task.spawn(function()
 			if char and myHrp and targetPlr then
 				local _, tHrp = GetCharacter(targetPlr)
 				local tool = char:FindFirstChildOfClass("Tool")
-				if tHrp and tool and (myHrp.Position - tHrp.Position).Magnitude <= 35 then
+				if tHrp and tool and (myHrp.Position - tHrp.Position).Magnitude <= (tonumber(Config.M1Range) or 80) then
 					if tool.ToolTip == "Sword" or tool.ToolTip == "Melee" or tool.Name == "Combat" then
 						pcall(function()
 							tool:Activate()
@@ -2902,8 +2916,8 @@ task.spawn(function()
 					end
 				end
 			end
-			local delayMs = math.max(tonumber(Config.M1DelayMs) or 90, 40)
-			task.wait((delayMs + math.random(0, 15)) / 1000)
+			local delayMs = math.max(tonumber(Config.M1DelayMs) or 60, 20)
+			task.wait((delayMs + math.random(0, 10)) / 1000)
 		else
 			task.wait(0.15)
 		end
