@@ -1303,6 +1303,7 @@ local Config = {
 	TeamCheck = true,
 	SkipAllies = true,
 	SkipFriends = false,
+	IgnoreList = "",
 	SkipForceField = true,
 	OnlyPvPReady = true,
 	InCombatOnly = false,
@@ -1598,7 +1599,7 @@ local function RefreshAllyCache()
 		for _, btn in ipairs(alliesGui:GetDescendants()) do
 			if (btn:IsA("TextButton") or btn:IsA("TextLabel")) and btn.Text ~= "" then
 				local bText = btn.Text:lower()
-				if bText:find("unally", 1, true) or bText == "allied" then
+				if bText:find("unally", 1, true) or bText == "allied" or bText:find("remove", 1, true) then
 					local row = btn.Parent
 					if row then
 						table.insert(AlliedTexts, row.Name:lower())
@@ -1650,8 +1651,27 @@ local function IsPlayerAllied(plr)
 	return false
 end
 
+local function IsPlayerIgnored(plr)
+	local raw = tostring(Config.IgnoreList or "")
+	if raw == "" then
+		return false
+	end
+	local nLower = plr.Name:lower()
+	local dLower = plr.DisplayName:lower()
+	for entry in raw:gmatch("[^,]+") do
+		local needle = entry:gsub("^%s*(.-)%s*$", "%1"):lower()
+		if needle ~= "" and (nLower:find(needle, 1, true) or dLower:find(needle, 1, true)) then
+			return true
+		end
+	end
+	return false
+end
+
 local function IsValidTarget(plr)
 	if not plr or plr == LocalPlayer then
+		return false
+	end
+	if IsPlayerIgnored(plr) then
 		return false
 	end
 	if Config.TeamCheck and LocalPlayer.Team and plr.Team and LocalPlayer.Team.Name == "Marines" and plr.Team.Name == "Marines" then
@@ -2016,6 +2036,35 @@ LeftSec:AddToggle({
 	Default = false,
 	Callback = function(v)
 		Config.SkipFriends = v
+	end,
+})
+
+LeftSec:AddTextbox({
+	Title = "Ignore Players (comma separated)",
+	Flag = "IgnoreList",
+	Default = "",
+	Callback = function(v)
+		Config.IgnoreList = v
+	end,
+})
+
+LeftSec:AddButton({
+	Title = "Ignore Current Target",
+	Callback = function()
+		local t = (Config.Camlock and CurrentTarget) or SilentTarget or CurrentTarget
+		if t then
+			local cur = tostring(Config.IgnoreList or "")
+			local nextVal = (cur == "") and t.Name or (cur .. ", " .. t.Name)
+			Config.IgnoreList = nextVal
+			if Window.Flags.IgnoreList then
+				Window.Flags.IgnoreList:Set(nextVal, true)
+			end
+			if LockedTarget == t then
+				LockedTarget = nil
+				LockedPart = nil
+			end
+			Window:Notify({ Title = "Argus Hub • Ignored", Description = "Added " .. t.DisplayName .. " to ignore list.", Duration = 3 })
+		end
 	end,
 })
 
