@@ -2596,7 +2596,7 @@ pcall(function()
 	RunService:UnbindFromRenderStep("ArgusBountyCamlock")
 end)
 
-RunService:BindToRenderStep("ArgusBountyCamlock", Enum.RenderPriority.Camera.Value + 1, function()
+RunService:BindToRenderStep("ArgusBountyCamlock", Enum.RenderPriority.Last.Value, function()
 	if not Alive then
 		return
 	end
