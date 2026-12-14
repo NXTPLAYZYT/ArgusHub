@@ -2414,6 +2414,20 @@ SettingsSec:AddColorPicker({
 	end,
 })
 
+SettingsSec:AddSlider({
+	Title = "FPS Cap (0 = Uncapped)",
+	Flag = "FPSCap",
+	Default = 0,
+	Min = 0,
+	Max = 240,
+	Step = 15,
+	Callback = function(v)
+		if type(setfpscap) == "function" then
+			pcall(setfpscap, v)
+		end
+	end,
+})
+
 SettingsSec:AddButton({
 	Title = "Unload Bounty Hunter",
 	Callback = function()
