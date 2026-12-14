@@ -1901,6 +1901,16 @@ table.insert(Connections, LocalPlayer.Idled:Connect(function()
 	end
 end))
 
+local SafeTriggered = false
+local LastStatusUpdate = 0
+local CurrentTarget = nil
+local LockedTarget = nil
+local LockedPart = nil
+local SilentTarget = nil
+local SilentTargetPart = nil
+local LastTargetScan = 0
+local AssistUntil = 0
+
 -- Build Argus Hub Bounty Hunter UI
 local profileStore = { Profiles = {}, Dates = {} }
 Window = Library:CreateWindow({
@@ -1931,12 +1941,20 @@ LeftSec:AddToggle({
 	Keybind = Enum.KeyCode.Q,
 	Callback = function(v)
 		Config.Camlock = v
-		if not v and Config.CamlockShiftLock then
-			pcall(function()
-				UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-			end)
+		LastTargetScan = 0
+		if v then
+			LockedTarget = GetBestTarget()
+			CurrentTarget = LockedTarget
+		else
+			LockedTarget = nil
+			LockedPart = nil
+			if Config.CamlockShiftLock then
+				pcall(function()
+					UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+				end)
+			end
 		end
-		local tName = CurrentTarget and CurrentTarget.DisplayName or "None"
+		local tName = (v and LockedTarget and LockedTarget.DisplayName) or (CurrentTarget and CurrentTarget.DisplayName) or "None"
 		Window:Notify({
 			Title = "Argus Hub • Camlock",
 			Description = v and ("Enabled — Target: " .. tName) or "Disabled",
@@ -2501,10 +2519,6 @@ FOVCircleStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 FOVCircleStroke.Parent = FOVCircleFrame
 
 -- Runtime Loops
-local SafeTriggered = false
-local LastStatusUpdate = 0
-local CurrentTarget = nil
-local AssistUntil = 0
 
 local AssistKeys = {
 	[Enum.KeyCode.Z] = true,
@@ -2596,12 +2610,6 @@ table.insert(Connections, UserInputService.InputEnded:Connect(function(input)
 		ApplySilentAimStep()
 	end
 end))
-
-local LockedTarget = nil
-local LockedPart = nil
-local SilentTarget = nil
-local SilentTargetPart = nil
-local LastTargetScan = 0
 
 pcall(function()
 	RunService:UnbindFromRenderStep("ArgusBountyCamlock")
@@ -2709,7 +2717,7 @@ RunService:BindToRenderStep("ArgusBountyCamlock", Enum.RenderPriority.Last.Value
 
 	-- Camlock (pure O(1) math per frame)
 	if Config.Camlock and LockedPart and LockedPart.Parent and cam then
-		if Config.CamlockShiftLock and not Window.Popup then
+		if Config.CamlockShiftLock and not Window.Visible and not Window.Popup then
 			pcall(function()
 				UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 			end)
